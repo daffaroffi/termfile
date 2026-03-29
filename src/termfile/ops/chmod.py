@@ -14,13 +14,17 @@ _OPS = ("+", "-", "=")
 
 _SYMBOLIC = re.compile(r"^([ugoa]*)([+\-=])([rwxst]*)$")
 
+# Bit packing for the parsed mode (non-overlapping fields):
+#   add   = bits  0..11  (mask 0o7777)
+#   sub   = bits 12..23  (mask 0o7777 << 12)
+#   clear = bits 24..35  (mask 0o7777 << 24)
+_ADD = 0
+_SUB = 12
+_CLEAR = 24
+
 
 def parse_symbolic(spec: str) -> int:
-    """Parse a symbolic mode like ``u+x`` or ``go-w`` into a mask.
-
-    The returned integer encodes the additive and subtractive masks in
-    the high/low halves: ``(add << 9) | sub``.
-    """
+    """Parse a symbolic mode like ``u+x`` or ``go-w`` into a packed mask."""
     m = _SYMBOLIC.match(spec.strip())
     if not m:
         raise ValueError(f"invalid symbolic mode: {spec!r}")
@@ -32,21 +36,20 @@ def parse_symbolic(spec: str) -> int:
     for p in perms:
         perm_mask |= _PERM[p]
     if op == "+":
-        return (perm_mask & who_mask) << 9
+        return (perm_mask & who_mask) << _ADD
     if op == "-":
-        return perm_mask & who_mask
-    # "=": clear then set
-    clear = who_mask
+        return (perm_mask & who_mask) << _SUB
+    # "=": clear the who bits, then set the requested permissions
     add = perm_mask & who_mask
-    return (add << 9) | (clear << 18)
+    return (add << _ADD) | (who_mask << _CLEAR)
 
 
 def apply_symbolic(current: int, spec: str) -> int:
     """Apply a symbolic spec to *current* mode, returning the new mode."""
     mask = parse_symbolic(spec)
-    add = (mask >> 9) & 0o7777
-    sub = mask & 0o7777
-    clear = (mask >> 18) & 0o7777
+    add = (mask >> _ADD) & 0o7777
+    sub = (mask >> _SUB) & 0o7777
+    clear = (mask >> _CLEAR) & 0o7777
     current &= ~clear
     current |= add
     current &= ~sub
