@@ -72,7 +72,8 @@ def test_mkdir_nested(tmp_path):
 
 def test_parse_symbolic_plus():
     mask = parse_symbolic("u+x")
-    assert (mask >> 9) == stat.S_IXUSR
+    assert (mask & 0o7777) == stat.S_IXUSR
+    assert (mask >> 12) == 0  # no subtract field
 
 
 def test_apply_symbolic_add_remove():
