@@ -83,7 +83,11 @@ def extract_archive(archive: Path, dest_dir: Path) -> Path:
     if tarfile.is_tarfile(archive):
         try:
             with tarfile.open(archive) as tf:
-                tf.extractall(dest_dir)
+                try:
+                    # 'data' filter (Python 3.12+) blocks path traversal
+                    tf.extractall(dest_dir, filter="data")
+                except TypeError:
+                    tf.extractall(dest_dir)
         except (OSError, tarfile.TarError) as exc:
             raise ArchiveError(f"tar extraction failed: {exc}") from exc
         return dest_dir
