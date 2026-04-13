@@ -119,7 +119,7 @@ def execute(command: Command, ctx: CommandContext):
 
     if name == "cd":
         target = args[0] if args else "."
-        path = ctx.resolve(target).absolute()
+        path = ctx.resolve(target).resolve()
         ctx.notify(f"cd {path}")
         return path
     if name == "mkdir":
