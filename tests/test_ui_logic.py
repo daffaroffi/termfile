@@ -121,10 +121,9 @@ def test_keymap_custom_binding():
     settings = Settings()
     settings.key_down = "s"
     km = KeyMapper(settings)
-    assert km.resolve("s") == "down"
-    # 's' is now bound to down, so cycle_sort moved off it
-    assert km.resolve("j") is None
-    assert km.resolve("q") == "quit"  # default still intact
+    assert km.resolve("s") == "down"  # custom key works
+    assert km.resolve("j") == "down"  # default alias still works
+    assert km.resolve("q") == "quit"
 
 
 def test_keymap_sequence_gg():
