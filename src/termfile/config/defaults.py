@@ -37,7 +37,7 @@ class Settings:
     key_command: str = ":"
     key_help: str = "?"
     key_select: str = " "
-    key_sort: str = "s"
+    key_sort: str = "S"
     key_quit_alt: str = "ZQ"
 
     def to_ini(self) -> str:
