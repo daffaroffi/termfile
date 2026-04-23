@@ -1,0 +1,246 @@
+"""Drive the Application with a fake curses screen (no terminal needed)."""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+
+from termfile.config.defaults import Settings
+from termfile.ui.app import Application
+from termfile.ui.dialogs import ConfirmDialog
+
+
+class FakeScreen:
+    """Minimal duck-typed curses screen."""
+
+    def __init__(self, height=24, width=80):
+        self.h = height
+        self.w = width
+        self.keys = []
+        self._key_index = 0
+        self._subwins = []
+
+    def getmaxyx(self):
+        return (self.h, self.w)
+
+    def getch(self):
+        if self._key_index < len(self.keys):
+            key = self.keys[self._key_index]
+            self._key_index += 1
+            return key
+        return -1
+
+    def keypad(self, enabled):
+        pass
+
+    def subwin(self, nlines, ncols, begin_y, begin_x):
+        sub = FakeScreen(nlines, ncols)
+        self._subwins.append(sub)
+        return sub
+
+    def erase(self):
+        pass
+
+    def addnstr(self, y, x, text, n, attr=None):
+        pass
+
+    def bkgd(self, char, attr=0):
+        pass
+
+    def move(self, y, x):
+        pass
+
+    def noutrefresh(self):
+        pass
+
+    def doupdate(self):
+        pass
+
+
+def make_app(tmp_path, settings=None):
+    screen = FakeScreen()
+    app = Application(screen, str(tmp_path), settings or Settings())
+    app.model.reload()
+    return app, screen
+
+
+def test_application_initializes(tmp_path):
+    (tmp_path / "a.txt").write_text("x")
+    app, _ = make_app(tmp_path)
+    assert app.model.cwd == tmp_path
+    assert app.model.count() == 1
+
+
+def test_navigation_actions(tmp_path):
+    (tmp_path / "a.txt").write_text("x")
+    (tmp_path / "b.txt").write_text("x")
+    app, _ = make_app(tmp_path)
+    assert app.model.current_name() == "a.txt"  # starts at top
+    app.handle_action("down")
+    assert app.model.current_name() == "b.txt"
+    app.handle_action("bottom")
+    assert app.model.current_name() == "b.txt"  # clamped
+    app.handle_action("top")
+    assert app.model.current_name() == "a.txt"
+
+
+def test_quit_sets_running_false(tmp_path):
+    app, _ = make_app(tmp_path)
+    app.handle_action("quit")
+    assert app.running is False
+
+
+def test_parent_navigation(tmp_path):
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    app, _ = make_app(tmp_path)
+    app.model.move_down()  # subdir (dirs first)
+    app.handle_action("enter")
+    assert app.model.cwd == sub
+    app.handle_action("parent")
+    assert app.model.cwd == tmp_path
+
+
+def test_copy_cut_paste_flow(tmp_path):
+    (tmp_path / "a.txt").write_text("data")
+    app, _ = make_app(tmp_path)
+    app.model.move_down()
+    app.handle_action("copy")
+    assert not app.clipboard.is_empty()
+    sub = tmp_path / "dest"
+    sub.mkdir()
+    app.model.cd(sub)
+    app.model.reload()
+    app.handle_action("paste")
+    assert (sub / "a.txt").read_text() == "data"
+
+
+def test_delete_requires_confirmation(tmp_path):
+    (tmp_path / "victim.txt").write_text("x")
+    app, _ = make_app(tmp_path)
+    app.model.move_down()
+    app.handle_action("delete")
+    assert app.input_mode == "confirm"
+    # refuse -> file stays
+    app._dispatch("n")
+    assert (tmp_path / "victim.txt").exists()
+
+    app.model.move_down()
+    app.handle_action("delete")
+    app._dispatch("y")
+    assert not (tmp_path / "victim.txt").exists()
+
+
+def test_mkdir_prompt(tmp_path):
+    app, _ = make_app(tmp_path)
+    app.handle_action("mkdir")
+    assert app.input_mode == "mkdir"
+    app._feed_prompt("newdir")
+    app._feed_prompt("enter")
+    assert (tmp_path / "newdir").is_dir()
+    assert app.input_mode is None
+
+
+def test_filter_prompt(tmp_path):
+    (tmp_path / "a.txt").write_text("x")
+    (tmp_path / "b.log").write_text("x")
+    app, _ = make_app(tmp_path)
+    app.handle_action("filter")
+    app._feed_prompt("*.txt")
+    app._feed_prompt("enter")
+    assert app.model.count() == 1
+    assert app.model.entries[0].name == "a.txt"
+
+
+def test_command_palette_mkdir(tmp_path):
+    app, _ = make_app(tmp_path)
+    app.handle_action("command")
+    app._feed_prompt("mkdir made")
+    app._feed_prompt("enter")
+    assert (tmp_path / "made").is_dir()
+
+
+def test_command_palette_error_sets_error_message(tmp_path):
+    app, _ = make_app(tmp_path)
+    app.handle_action("command")
+    app._feed_prompt("boguscmd x")
+    app._feed_prompt("enter")
+    assert app.error_message
+
+
+def test_hidden_toggle_action(tmp_path):
+    (tmp_path / ".secret").write_text("x")
+    app, _ = make_app(tmp_path)
+    assert app.model.count() == 0
+    app.handle_action("toggle_hidden")
+    assert app.model.count() == 1
+
+
+def test_bookmark_add(tmp_path):
+    app, _ = make_app(tmp_path)
+    app.handle_action("bookmark_add")
+    assert app.bookmarks.contains(str(tmp_path))
+
+
+def test_help_view_toggle(tmp_path):
+    app, _ = make_app(tmp_path)
+    assert app.view == "browse"
+    app.handle_action("help")
+    assert app.view == "help"
+    app.handle_action("help")
+    assert app.view == "browse"
+
+
+def test_escape_cancels_prompt(tmp_path):
+    app, _ = make_app(tmp_path)
+    app.handle_action("command")
+    assert app.input_mode == "command"
+    app._dispatch("escape")
+    assert app.input_mode is None
+
+
+def test_zip_selection(tmp_path):
+    (tmp_path / "a.txt").write_text("data")
+    app, _ = make_app(tmp_path)
+    app.model.move_down()
+    app.handle_action("zip")
+    assert any(p.name.endswith(".zip") for p in tmp_path.iterdir())
+
+
+def test_extract_cursor(tmp_path):
+    (tmp_path / "a.txt").write_text("data")
+    import zipfile
+
+    with zipfile.ZipFile(tmp_path / "bundle.zip", "w") as zf:
+        zf.write(tmp_path / "a.txt", "a.txt")
+
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    app, _ = make_app(sub)
+    # point cursor at the zip by listing tmp_path instead
+    app2, _ = make_app(tmp_path)
+    app2.model.set_filter("bundle.zip")
+    app2.handle_action("extract")
+    assert (tmp_path / "a.txt").exists()
+
+
+def test_confirm_dialog():
+    d = ConfirmDialog(question="hapus?", default=False)
+    assert d.feed("n") is False
+    assert d.answered
+
+    d.reset("hapus?", default=True)
+    assert d.feed("enter") is True
+
+    d.reset("hapus?")
+    assert d.feed("garbage") is None
+    assert d.feed("Y") is True
+
+
+def test_prompt_history_navigation(tmp_path):
+    app, _ = make_app(tmp_path)
+    app.handle_action("command")
+    app._feed_prompt("mkdir one")
+    app._feed_prompt("enter")
+    app.handle_action("command")
+    app._feed_prompt("up")  # history back
+    assert app.prompt.buffer == "mkdir one"
