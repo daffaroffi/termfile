@@ -30,16 +30,18 @@ from .help import HELP_LINES
 from .keymap import KeyMapper
 from .model import FileListModel
 from .preview import preview_text
+from .pager import Pager
 from .prompt import Prompt
 from .statusbar import header_text, prompt_prefix, status_text
 from .view import (
     draw_header,
     draw_help,
     draw_list,
-    draw_preview,
     draw_prompt,
     draw_status,
 )
+
+from ..utils.filetype import previewable  # noqa: E402
 
 log = logging.getLogger("termfile.ui")
 
@@ -88,6 +90,7 @@ class Application:
 
     VIEW_BROWSE = "browse"
     VIEW_HELP = "help"
+    VIEW_PAGER = "pager"
 
     def __init__(self, screen, start_dir: str, settings: Settings | None = None):
         self.screen = screen
@@ -106,6 +109,7 @@ class Application:
         self.input_mode: str | None = None  # None | command | filter | rename | mkdir | new_file | find | confirm
         self.find_results: list[Path] = []
         self.find_index = 0
+        self.pager = Pager()
         self.log_lines = []
 
     # -- lifecycle -----------------------------------------------------------
@@ -131,6 +135,10 @@ class Application:
     # -- input dispatch ------------------------------------------------------
 
     def _dispatch(self, key: str) -> None:
+        if self.view == self.VIEW_PAGER:
+            self._dispatch_pager(key)
+            return
+
         if self.input_mode == "confirm":
             answer = self.confirm.feed(key)
             if answer is not None:
@@ -265,6 +273,8 @@ class Application:
             self._extract_cursor()
         elif action == "zip":
             self._zip_selection()
+        elif action == "view":
+            self._open_pager()
         elif action == "cancel":
             self.keymapper.reset_pending()
         elif action == "toggle_theme":
@@ -408,6 +418,38 @@ class Application:
             self.error_message = str(exc)
         self.model.reload()
 
+    # -- pager ---------------------------------------------------------------
+
+    def _open_pager(self) -> None:
+        entry = self.model.cursor_entry()
+        if not entry or entry.is_dir or not previewable(entry.name):
+            return
+        lines = preview_text(entry.path, self.settings.preview_max_bytes)
+        self.pager.load(lines, title=entry.name)
+        self.view = self.VIEW_PAGER
+
+    def _dispatch_pager(self, key: str) -> None:
+        height = max(1, self.screen.getmaxyx()[0] - 1)
+        if key in ("q", "escape"):
+            self.view = self.VIEW_BROWSE
+        elif key in ("j", "down"):
+            self.pager.scroll_down(height)
+        elif key in ("k", "up"):
+            self.pager.scroll_up()
+        elif key in (" ", "page_down"):
+            self.pager.page_down(height)
+        elif key in ("b", "page_up"):
+            self.pager.page_up(height)
+        elif key in ("g", "home"):
+            self.pager.go_home()
+        elif key in ("G", "end"):
+            self.pager.go_end(height)
+        elif key == "/":
+            self._pager_search_key = ""
+        elif key.isprintable():
+            self._pager_search_key = getattr(self, "_pager_search_key", "") + key
+            self.pager.search(self._pager_search_key)
+
     # -- prompts -------------------------------------------------------------
 
     def _open_prompt(self, mode: str, initial: str) -> None:
@@ -490,6 +532,9 @@ class Application:
             if self.view == self.VIEW_HELP:
                 self._draw_help_view(height, width)
                 return
+            if self.view == self.VIEW_PAGER:
+                self._draw_pager_view(height, width)
+                return
             self._draw_browse_view(height, width)
         except curses.error:
             pass
@@ -526,6 +571,16 @@ class Application:
         draw_help(help_win, HELP_LINES)
         footer = self.screen.subwin(1, width, height - 1, 0)
         draw_status(footer, "? atau q untuk kembali ke browser")
+
+    def _draw_pager_view(self, height: int, width: int) -> None:
+        import curses
+
+        pager_win = self.screen.subwin(max(1, height - 1), width, 0, 0)
+        visible = self.pager.visible(height - 1)
+        header_line = f"{self.pager.title}  [{self.pager.progress_pct(height - 1)}%]"
+        draw_help(pager_win, [header_line, ""] + visible)
+        footer = self.screen.subwin(1, width, height - 1, 0)
+        draw_status(footer, "j/k scroll, / cari, q keluar")
 
 
 def run(start_dir: str, config_path: str | None = None, color: bool = True) -> int:
