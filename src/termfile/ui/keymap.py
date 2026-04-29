@@ -41,6 +41,7 @@ DEFAULT_BINDINGS: dict[str, str] = {
     "f": "find",
     "e": "extract",
     "z": "zip",
+    "v": "view",
     "u": "undo_like",  # placeholder for future undo
     "enter": "enter",
     "backspace": "parent",
