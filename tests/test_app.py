@@ -244,3 +244,40 @@ def test_prompt_history_navigation(tmp_path):
     app.handle_action("command")
     app._feed_prompt("up")  # history back
     assert app.prompt.buffer == "mkdir one"
+
+
+def test_pager_opens_for_text_file(tmp_path):
+    (tmp_path / "readme.txt").write_text("line1\nline2\nline3\n")
+    app, _ = make_app(tmp_path)
+    app.model.move_down()
+    app.handle_action("view")
+    assert app.view == "pager"
+    assert app.pager.lines == ["line1", "line2", "line3"]
+
+
+def test_pager_closes_with_q(tmp_path):
+    (tmp_path / "readme.txt").write_text("x")
+    app, _ = make_app(tmp_path)
+    app.model.move_down()
+    app.handle_action("view")
+    app._dispatch_pager("q")
+    assert app.view == "browse"
+
+
+def test_pager_scrolls(tmp_path):
+    (tmp_path / "big.txt").write_text("\n".join(f"line{i}" for i in range(50)))
+    app, _ = make_app(tmp_path)
+    app.model.move_down()
+    app.handle_action("view")
+    app._dispatch_pager("j")
+    assert app.pager.top == 1
+    app._dispatch_pager("G")
+    assert app.pager.top > 1
+
+
+def test_pager_skips_binary(tmp_path):
+    (tmp_path / "blob.bin").write_bytes(b"\x00\x01\x02")
+    app, _ = make_app(tmp_path)
+    app.model.move_down()
+    app.handle_action("view")
+    assert app.view == "browse"  # not previewable
