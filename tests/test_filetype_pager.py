@@ -82,7 +82,8 @@ def test_pager_page_actions():
 def test_pager_clamps_at_bottom():
     pager = Pager(lines=[f"l{i}" for i in range(5)])
     pager.scroll_down(10, amount=100)
-    assert pager.top == 0  # fewer lines than the viewport
+    # fewer lines than the viewport: max scroll offset is height() = 1
+    assert pager.top == 1
     pager.load([f"x{i}" for i in range(50)], title="new")
     pager.scroll_down(10, amount=100)
     assert pager.top == 40
