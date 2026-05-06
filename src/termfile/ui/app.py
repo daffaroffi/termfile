@@ -19,6 +19,7 @@ from ..ops import buffers as buffer_ops
 from ..ops.archives_ops import archive_many, extract_archive_to
 from ..ops.copy import copy_path
 from ..ops.delete import delete_path
+from ..ops.journal import Journal, JournalEntry, KIND_CREATE, KIND_MKDIR, KIND_MOVE, KIND_RENAME
 from ..ops.move import move_path
 from ..ops.rename import rename_path
 from ..ops.trash import trash_path
@@ -32,6 +33,7 @@ from .model import FileListModel
 from .preview import preview_text
 from .pager import Pager
 from .prompt import Prompt
+from .tabs import TabSet
 from .statusbar import header_text, prompt_prefix, status_text
 from .view import (
     draw_header,
@@ -95,7 +97,7 @@ class Application:
     def __init__(self, screen, start_dir: str, settings: Settings | None = None):
         self.screen = screen
         self.settings = settings or load_settings()
-        self.model = FileListModel(start_dir, self.settings)
+        self.tabs = TabSet(FileListModel(start_dir, self.settings))
         self.keymapper = KeyMapper(self.settings)
         self.prompt = Prompt()
         self.confirm = ConfirmDialog()
@@ -110,7 +112,13 @@ class Application:
         self.find_results: list[Path] = []
         self.find_index = 0
         self.pager = Pager()
+        self.journal = Journal()
         self.log_lines = []
+
+    @property
+    def model(self) -> FileListModel:
+        """The active tab's model."""
+        return self.tabs.current()
 
     # -- lifecycle -----------------------------------------------------------
 
@@ -275,6 +283,19 @@ class Application:
             self._zip_selection()
         elif action == "view":
             self._open_pager()
+        elif action == "undo":
+            self._undo_last()
+        elif action == "tab_new":
+            self._tab_new()
+        elif action == "tab_next":
+            self.tabs.next()
+            self.model.reload()
+        elif action == "tab_prev":
+            self.tabs.previous()
+            self.model.reload()
+        elif action == "tab_close":
+            self.tabs.close()
+            self.model.reload()
         elif action == "cancel":
             self.keymapper.reset_pending()
         elif action == "toggle_theme":
@@ -336,6 +357,22 @@ class Application:
             self.error_message = str(exc)
         self.model.reload()
 
+    # -- tabs & undo ---------------------------------------------------------
+
+    def _tab_new(self) -> None:
+        if self.tabs.add_from(self.model.cwd, self.settings):
+            self.message = f"tab {self.tabs.count()}"
+        else:
+            self.error_message = "tab limit reached"
+
+    def _undo_last(self) -> None:
+        entry = self.journal.undo_last()
+        if entry:
+            self.message = f"undo: {entry.describe()}"
+        else:
+            self.message = "nothing to undo"
+        self.model.reload()
+
     # -- file ops ------------------------------------------------------------
 
     def _ask_delete(self) -> None:
@@ -373,6 +410,7 @@ class Application:
             return
         try:
             created = rename_path(entry.path, new_name)
+            self.journal.record(JournalEntry(KIND_RENAME, entry.path, extra=created))
             self.message = f"renamed to {created.name}"
         except Exception as exc:  # noqa: BLE001
             self.error_message = str(exc)
@@ -382,6 +420,7 @@ class Application:
         try:
             target = self.model.cwd / name
             target.mkdir(parents=True, exist_ok=True)
+            self.journal.record(JournalEntry(KIND_MKDIR, target))
             self.message = f"created {name}"
         except OSError as exc:
             self.error_message = str(exc)
@@ -389,7 +428,9 @@ class Application:
 
     def _do_touch(self, name: str) -> None:
         try:
-            (self.model.cwd / name).touch(exist_ok=True)
+            target = self.model.cwd / name
+            target.touch(exist_ok=True)
+            self.journal.record(JournalEntry(KIND_CREATE, target))
             self.message = f"created {name}"
         except OSError as exc:
             self.error_message = str(exc)
