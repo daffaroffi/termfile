@@ -42,7 +42,11 @@ DEFAULT_BINDINGS: dict[str, str] = {
     "e": "extract",
     "z": "zip",
     "v": "view",
-    "u": "undo_like",  # placeholder for future undo
+    "u": "undo",
+    "T": "tab_new",
+    "]": "tab_next",
+    "[": "tab_prev",
+    "U": "tab_close",
     "enter": "enter",
     "backspace": "parent",
     "home": "top",
