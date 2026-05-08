@@ -281,3 +281,39 @@ def test_pager_skips_binary(tmp_path):
     app.model.move_down()
     app.handle_action("view")
     assert app.view == "browse"  # not previewable
+
+
+def test_undo_removes_created_file(tmp_path):
+    app, _ = make_app(tmp_path)
+    app.handle_action("mkdir")
+    app._feed_prompt("dirx")
+    app._feed_prompt("enter")
+    assert (tmp_path / "dirx").is_dir()
+    app.handle_action("undo")
+    assert not (tmp_path / "dirx").exists()
+
+
+def test_undo_empty_returns_message(tmp_path):
+    app, _ = make_app(tmp_path)
+    app.handle_action("undo")
+    assert app.message == "nothing to undo"
+
+
+def test_tab_new_and_switch(tmp_path):
+    app, _ = make_app(tmp_path)
+    app.handle_action("tab_new")
+    assert app.tabs.count() == 2
+    assert app.tabs.active == 1
+    app.handle_action("tab_prev")
+    assert app.tabs.active == 0
+    app.handle_action("tab_next")
+    assert app.tabs.active == 1
+
+
+def test_tab_close_keeps_one(tmp_path):
+    app, _ = make_app(tmp_path)
+    app.handle_action("tab_new")
+    app.handle_action("tab_new")
+    assert app.tabs.count() == 3
+    app.handle_action("tab_close")
+    assert app.tabs.count() == 2
