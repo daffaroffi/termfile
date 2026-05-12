@@ -35,6 +35,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="disable color output",
     )
     parser.add_argument(
+        "-e", "--exec",
+        metavar="SCRIPT",
+        default=None,
+        help="run commands non-interactively (:mkdir x, :sha256 f, ...)",
+    )
+    parser.add_argument(
+        "-f", "--file",
+        metavar="FILE",
+        default=None,
+        help="read commands from a script file (with --exec)",
+    )
+    parser.add_argument(
+        "--dump-config",
+        action="store_true",
+        help="print the effective settings and exit",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"termfile {__version__}",
@@ -58,6 +75,15 @@ def main(argv: list[str] | None = None) -> int:
     start_dir = resolve_start_dir(args.start_dir)
     os.chdir(start_dir)
 
+    if args.dump_config:
+        from .config.loader import load_settings
+
+        print(load_settings(explicit_path=args.config).to_ini())
+        return 0
+
+    if args.exec is not None:
+        return _run_scripted(args.exec, args.file, start_dir)
+
     try:
         from .ui.app import run
     except ImportError as exc:
@@ -65,3 +91,21 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     return run(start_dir=start_dir, config_path=args.config, color=not args.no_color)
+
+
+def _run_scripted(script: str, script_file: str | None, cwd: str) -> int:
+    """Execute a --exec script (inline or from a file)."""
+    from .core.scripting import run_script
+
+    if script_file:
+        try:
+            with open(script_file, encoding="utf-8") as handle:
+                script = handle.read()
+        except OSError as exc:
+            sys.stderr.write(f"termfile: cannot read script: {exc}\n")
+            return 1
+
+    result = run_script(script, cwd)
+    for line in result.lines:
+        print(line)
+    return 0 if result.ok else 2
