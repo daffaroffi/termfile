@@ -132,6 +132,65 @@ def test_execute_unknown_raises(tmp_path):
         execute(Command("bogus", [], ":bogus"), ctx)
 
 
+def test_execute_text_commands(tmp_path):
+    f = tmp_path / "notes.txt"
+    f.write_text("one two\nthree four five\n")
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+
+    execute(parse_command(":wc notes.txt"), ctx)
+    assert any("2 lines" in m for m in messages)
+
+    execute(parse_command(":head notes.txt 1"), ctx)
+    assert "one two" in messages
+
+    execute(parse_command(":tail notes.txt 1"), ctx)
+    assert "three four five" in messages
+
+    execute(parse_command(":echo halo server"), ctx)
+    assert "halo server" in messages
+
+
+def test_execute_diff_command(tmp_path):
+    a = tmp_path / "a.txt"
+    b = tmp_path / "b.txt"
+    a.write_text("x\ny")
+    b.write_text("x\nz")
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    execute(parse_command(":diff a.txt b.txt"), ctx)
+    assert any("z" in m for m in messages)
+
+
+def test_execute_ls_command(tmp_path):
+    (tmp_path / "a.txt").write_text("x")
+    (tmp_path / "b.log").write_text("x")
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    execute(parse_command(":ls"), ctx)
+    assert "a.txt" in messages
+    assert "b.log" in messages
+
+
+def test_execute_cleanup_command_dry(tmp_path):
+    import os
+    import time
+
+    old = tmp_path / "old.log"
+    old.write_text("x")
+    stamp = time.time() - 100 * 86400
+    os.utime(old, (stamp, stamp))
+    ctx, _ = _make_ctx(tmp_path, use_trash=lambda p: False)
+    result = execute(parse_command(":cleanup 30"), ctx)
+    assert len(result) == 1
+    assert old.exists()  # dry run
+
+
+def test_execute_rotate_command(tmp_path):
+    log = tmp_path / "app.log"
+    log.write_text("x" * 5000)
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    execute(parse_command(":rotate app.log 1000"), ctx)
+    assert (tmp_path / "app.1.log").exists()
+
+
 def test_execute_zip_and_extract(tmp_path):
     (tmp_path / "data.txt").write_text("payload")
     ctx, _ = _make_ctx(tmp_path, use_trash=lambda p: False)

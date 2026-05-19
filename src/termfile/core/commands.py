@@ -31,6 +31,17 @@ COMMANDS: dict[str, tuple[int, int | None, str]] = {
     "zip": (2, None, "create archive (zip out.zip file1 file2 ...)"),
     "extract": (1, 1, "extract an archive into the current directory"),
     "bookmark": (1, 2, "bookmark add|remove <path>"),
+    "wc": (1, 1, "count lines, words and bytes of a file"),
+    "tail": (1, 2, "show the last lines of a file (tail file [count])"),
+    "head": (1, 2, "show the first lines of a file (head file [count])"),
+    "cat": (1, 1, "print a file's text"),
+    "diff": (2, 2, "unified diff between two files"),
+    "cleanup": (0, 3, "prune old files (cleanup [days] [pattern] [--delete])"),
+    "rotate": (1, 2, "rotate a log file (rotate path [size-bytes])"),
+    "chown": (3, 3, "chown owner:group path"),
+    "echo": (1, None, "print text to the status line"),
+    "ls": (0, 1, "list directory contents"),
+    "history": (0, 0, "show command history"),
     "help": (0, 0, "show this help"),
 }
 
@@ -113,6 +124,7 @@ def execute(command: Command, ctx: CommandContext):
     from ..utils.grep import grep_files
     from ..utils.humanize import human_size
     from ..utils.search import find_files
+    from .textcmds import cat_text, head_lines, tail_lines, word_count
 
     name = command.name
     args = command.args
@@ -222,6 +234,78 @@ def execute(command: Command, ctx: CommandContext):
             ctx.notify(f"removed bookmark {target}")
         else:
             raise ValueError(f"bookmark: unknown action {action}")
+        return None
+    if name == "wc":
+        counts = word_count(ctx.resolve(args[0]))
+        ctx.notify(f"{counts['lines']} lines, {counts['words']} words, {counts['bytes']} bytes")
+        return counts
+    if name == "tail":
+        count = int(args[1]) if len(args) > 1 else 10
+        for line in tail_lines(ctx.resolve(args[0]), count):
+            ctx.notify(line)
+        return None
+    if name == "head":
+        count = int(args[1]) if len(args) > 1 else 10
+        for line in head_lines(ctx.resolve(args[0]), count):
+            ctx.notify(line)
+        return None
+    if name == "cat":
+        ctx.notify(cat_text(ctx.resolve(args[0])))
+        return None
+    if name == "diff":
+        from ..utils.diff import diff_files
+
+        diff = diff_files(ctx.resolve(args[0]), ctx.resolve(args[1]))
+        if not diff:
+            ctx.notify("files are identical")
+        else:
+            ctx.notify(diff[:2000])
+        return diff
+    if name == "cleanup":
+        from ..utils.cleanup import CleanupOptions, prune_old_files
+
+        days = int(args[0]) if len(args) > 0 else 30
+        pattern = args[1] if len(args) > 1 else None
+        delete = bool(args) and args[-1] == "--delete"
+        options = CleanupOptions(older_than_days=days, pattern=pattern, dry_run=not delete)
+        removed = prune_old_files(ctx.cwd, options)
+        mode = "would delete" if not delete else "deleted"
+        ctx.notify(f"{mode} {len(removed)} file(s)")
+        return removed
+    if name == "rotate":
+        from ..utils.rotating import rotate_log
+
+        size = int(args[1]) if len(args) > 1 else 10 * 1024 * 1024
+        result = rotate_log(ctx.resolve(args[0]), max_size_bytes=size)
+        if result.rotated:
+            ctx.notify(f"rotated {len(result.rotated)} file(s)")
+        else:
+            ctx.notify("log below threshold, nothing to rotate")
+        return result
+    if name == "chown":
+        from ..ops.chown import chown_path, resolve_group, resolve_user
+
+        user_group = args[0]
+        path = ctx.resolve(args[1])
+        recursive = len(args) > 2 and args[2] in ("-r", "--recursive")
+        if ":" in user_group:
+            user, group = user_group.split(":", 1)
+        else:
+            user, group = user_group, None
+        chown_path(path, user=user or None, group=group or None, recursive=recursive)
+        ctx.notify(f"chown applied to {path.name}")
+        return path
+    if name == "echo":
+        ctx.notify(" ".join(args))
+        return None
+    if name == "ls":
+        target = ctx.resolve(args[0]) if args else ctx.cwd
+        for name in sorted(p.name for p in target.iterdir() if not p.name.startswith(".")):
+            ctx.notify(name)
+        return None
+    if name == "history":
+        for entry in reversed(getattr(ctx, "history", []) or []):
+            ctx.notify(entry)
         return None
     if name == "help":
         ctx.notify(command_help_text())
