@@ -101,5 +101,6 @@ def test_render_inspect_contains_fields(tmp_path):
     f = tmp_path / "a.txt"
     f.write_text("x")
     text = render_inspect(inspect_path(f))
-    assert "name" in text
+    assert "a.txt" in text
     assert "size" in text
+    assert "mime" in text
