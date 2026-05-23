@@ -14,6 +14,7 @@ from ..config.bookmarks import Bookmarks
 from ..config.defaults import Settings
 from ..config.history import NavHistory
 from ..config.loader import load_settings
+from ..config.session import Session
 from ..core.commands import CommandContext, execute, parse_command
 from ..ops import buffers as buffer_ops
 from ..ops.archives_ops import archive_many, extract_archive_to
@@ -219,6 +220,7 @@ class Application:
 
     def handle_action(self, action: str) -> None:
         if action == "quit":
+            self._save_session()
             self.running = False
         elif action == "up":
             self.model.move_up()
@@ -562,6 +564,41 @@ class Application:
 
     def _notify(self, message: str) -> None:
         self.message = message
+
+    # -- session -------------------------------------------------------------
+
+    def _save_session(self) -> None:
+        try:
+            session = Session()
+            session.cwd = str(self.model.cwd)
+            session.tabs = [t.model.cwd.as_posix() for t in self.tabs.tabs]
+            session.active_tab = self.tabs.active
+            session.sort_mode = self.settings.sort_mode
+            session.show_hidden = self.settings.show_hidden
+            session.save()
+        except Exception as exc:  # noqa: BLE001
+            log.debug("session save failed: %s", exc)
+
+    @classmethod
+    def from_session(
+        cls,
+        screen,
+        settings: Settings | None = None,
+        session: Session | None = None,
+    ) -> "Application":
+        """Build an Application restoring a previous session."""
+        session = session or Session.load()
+        settings = settings or load_settings()
+        settings.sort_mode = session.sort_mode
+        settings.show_hidden = session.show_hidden
+        app = cls(screen, session.cwd or os.getcwd(), settings)
+        if session.tabs:
+            for directory in session.tabs[1:]:
+                if Path(directory).is_dir():
+                    app.tabs.add_from(directory, settings)
+            app.tabs.switch(min(session.active_tab, app.tabs.count() - 1))
+        app.model.reload()
+        return app
 
     # -- rendering -----------------------------------------------------------
 
