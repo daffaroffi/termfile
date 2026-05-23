@@ -183,6 +183,33 @@ def test_execute_cleanup_command_dry(tmp_path):
     assert old.exists()  # dry run
 
 
+def test_execute_dupes_command(tmp_path):
+    (tmp_path / "a.txt").write_text("same data here")
+    (tmp_path / "b.txt").write_text("same data here")
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    result = execute(parse_command(":dupes"), ctx)
+    assert result.total_duplicates() == 1
+    assert any("1 duplicates" in m for m in messages)
+
+
+def test_execute_inspect_command(tmp_path):
+    (tmp_path / "app.py").write_text("x = 1")
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    info = execute(parse_command(":inspect app.py"), ctx)
+    assert info["name"] == "app.py"
+
+
+def test_execute_mirror_command(tmp_path):
+    src = tmp_path / "src"
+    dst = tmp_path / "dst"
+    src.mkdir()
+    (src / "f.txt").write_text("payload")
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    result = execute(parse_command(":mirror src dst"), ctx)
+    assert (dst / "f.txt").read_text() == "payload"
+    assert len(result.copied) == 1
+
+
 def test_execute_rotate_command(tmp_path):
     log = tmp_path / "app.log"
     log.write_text("x" * 5000)

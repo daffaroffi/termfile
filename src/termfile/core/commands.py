@@ -42,6 +42,9 @@ COMMANDS: dict[str, tuple[int, int | None, str]] = {
     "echo": (1, None, "print text to the status line"),
     "ls": (0, 1, "list directory contents"),
     "history": (0, 0, "show command history"),
+    "inspect": (1, 1, "show a detailed summary of a file"),
+    "dupes": (0, 2, "find duplicate files (dupes [min-size] [--delete])"),
+    "mirror": (2, 3, "mirror source to destination (mirror src dst [--delete-extra])"),
     "help": (0, 0, "show this help"),
 }
 
@@ -307,6 +310,37 @@ def execute(command: Command, ctx: CommandContext):
         for entry in reversed(getattr(ctx, "history", []) or []):
             ctx.notify(entry)
         return None
+    if name == "inspect":
+        from ..core.inspect import inspect_path, render_inspect
+
+        info = inspect_path(ctx.resolve(args[0]))
+        ctx.notify(render_inspect(info))
+        return info
+    if name == "dupes":
+        from ..ops.find_dupes import find_duplicates
+
+        min_size = int(args[0]) if args and args[0].isdigit() else 0
+        delete = bool(args) and args[-1] == "--delete"
+        result = find_duplicates(ctx.cwd, min_size=min_size)
+        for group in result.groups:
+            ctx.notify(f"{group.size} bytes: " + ", ".join(p.name for p in group.paths))
+            if delete:
+                for extra in group.paths[1:]:
+                    extra.unlink()
+        ctx.notify(
+            f"{result.total_duplicates()} duplicates, "
+            f"{result.reclaimable_bytes()} bytes reclaimable"
+        )
+        return result
+    if name == "mirror":
+        from ..ops.mirror import mirror_tree
+
+        src = ctx.resolve(args[0])
+        dst = ctx.resolve(args[1])
+        delete_extra = len(args) > 2 and args[2] == "--delete-extra"
+        result = mirror_tree(src, dst, delete_extra=delete_extra)
+        ctx.notify(result.summary())
+        return result
     if name == "help":
         ctx.notify(command_help_text())
         return None
