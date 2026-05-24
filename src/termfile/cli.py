@@ -52,6 +52,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="print the effective settings and exit",
     )
     parser.add_argument(
+        "-r", "--resume",
+        action="store_true",
+        help="restore the previous session (tabs and directory)",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"termfile {__version__}",
@@ -83,6 +88,16 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.exec is not None:
         return _run_scripted(args.exec, args.file, start_dir)
+
+    if args.resume:
+        from .config.session import Session
+
+        try:
+            session = Session.load()
+            if session.cwd and os.path.isdir(session.cwd):
+                start_dir = session.cwd
+        except Exception:
+            pass
 
     try:
         from .ui.app import run
