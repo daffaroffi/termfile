@@ -317,3 +317,49 @@ def test_tab_close_keeps_one(tmp_path):
     assert app.tabs.count() == 3
     app.handle_action("tab_close")
     assert app.tabs.count() == 2
+
+
+def test_session_save_and_restore(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    from termfile.config.session import Session
+
+    session = Session()
+    session.cwd = str(tmp_path)
+    session.tabs = [str(tmp_path)]
+    session.sort_mode = "size"
+    session.show_hidden = True
+    session.save()
+
+    loaded = Session.load()
+    assert loaded.cwd == str(tmp_path)
+    assert loaded.sort_mode == "size"
+    assert loaded.show_hidden is True
+
+
+def test_application_from_session(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    from termfile.config.session import Session
+
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    session = Session()
+    session.cwd = str(tmp_path)
+    session.tabs = [str(tmp_path), str(sub)]
+    session.active_tab = 1
+    session.save()
+
+    screen = FakeScreen()
+    app = Application.from_session(screen, session=Session.load())
+    assert app.tabs.count() == 2
+    assert app.tabs.active == 1
+    assert app.model.cwd == sub
+
+
+def test_quit_saves_session(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    from termfile.config.session import Session
+
+    app, _ = make_app(tmp_path)
+    app.handle_action("quit")
+    loaded = Session.load()
+    assert loaded.cwd == str(tmp_path)
