@@ -65,6 +65,9 @@ class TabSet:
         return [t.label or t.model.cwd.name for t in self.tabs]
 
     def add_from(self, directory, settings: Settings) -> bool:
+        from pathlib import Path
+
+        directory = Path(directory)
         model = FileListModel(directory, settings)
         model.reload()
         return self.add(model, label=directory.name)
