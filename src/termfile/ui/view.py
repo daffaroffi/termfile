@@ -8,6 +8,7 @@ from __future__ import annotations
 from ..core.listing import KIND_DIR, KIND_LINK
 from ..utils.humanize import human_size
 from . import theme
+from .columns import render_columns
 from .model import FileListModel
 
 
@@ -23,7 +24,7 @@ def draw_header(win, model: FileListModel, view_name: str) -> None:
     win.noutrefresh()
 
 
-def draw_list(win, model: FileListModel) -> None:
+def draw_list(win, model: FileListModel, columns: list[str] | None = None) -> None:
     """Draw the entry list with selection and cursor highlighting."""
     import curses
 
@@ -46,7 +47,7 @@ def draw_list(win, model: FileListModel) -> None:
         if index >= len(model.entries):
             break
         entry = model.entries[index]
-        text = _entry_line(entry, width)
+        text = _entry_line(entry, width, columns)
         pair = _pair_for(entry, index in model.selected, index == model.cursor)
         try:
             win.addnstr(row, 0, text, width - 1, theme.attr(pair))
@@ -69,11 +70,20 @@ def _pair_for(entry, selected: bool, cursor: bool) -> int:
     return theme.PAIR_FILE
 
 
-def _entry_line(entry, width: int) -> str:
-    mark = "*" if False else " "
+def _entry_line(entry, width: int, columns: list[str] | None = None) -> str:
+    mark = " "
     name = entry.name
-    size = human_size(entry.size) if not entry.is_dir else "<dir>"
-    return f"{mark}{name:<{max(8, width - 24)}} {size:>10}"
+    if not columns:
+        size = human_size(entry.size) if not entry.is_dir else "<dir>"
+        return f"{mark}{name:<{max(8, width - 24)}} {size:>10}"
+    rendered = render_columns(entry)
+    detail = "".join(
+        f" {rendered[cid]:>{width}}" if rendered.get(cid) else ""
+        for cid, width in (("mode", 11), ("size", 10), ("date", 16))
+        if cid in columns
+    )
+    name_width = max(8, width - len(detail) - 1)
+    return f"{mark}{name:<{name_width}}{detail}"
 
 
 def draw_status(win, text: str, error: bool = False) -> None:
