@@ -19,6 +19,9 @@ class Settings:
     show_mtime: bool = True
     statusline_format: str = "{cwd} | {count} item | {buffer}"
     timestamp_format: str = "%Y-%m-%d %H:%M"
+    detail_columns: bool = False
+    preview_panel: bool = False
+    preview_ratio: float = 0.35
 
     # Keys
     key_quit: str = "q"

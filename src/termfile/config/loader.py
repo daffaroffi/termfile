@@ -15,9 +15,10 @@ from .defaults import Settings
 _DEFAULTS_FILE = "termfile.conf"
 _BOOL_FIELDS = {
     "show_hidden", "color", "confirm_delete", "use_trash", "preview_enabled",
-    "show_size", "show_mtime",
+    "show_size", "show_mtime", "detail_columns", "preview_panel",
 }
 _INT_FIELDS = {"preview_max_bytes"}
+_FLOAT_FIELDS = {"preview_ratio"}
 _STRING_FIELDS = {
     "sort_mode", "statusline_format", "timestamp_format",
     "key_quit", "key_up", "key_down", "key_enter", "key_parent", "key_copy",
@@ -62,7 +63,7 @@ def load_settings(
             _apply(settings, key, value)
 
     # Environment overrides use the TERMFILE_ prefix.
-    for key in _STRING_FIELDS | _BOOL_FIELDS | _INT_FIELDS:
+    for key in _STRING_FIELDS | _BOOL_FIELDS | _INT_FIELDS | _FLOAT_FIELDS:
         env_key = "TERMFILE_" + key.upper()
         if env_key in env:
             _apply(settings, key, env[env_key])
@@ -76,5 +77,7 @@ def _apply(settings: Settings, key: str, value: str) -> None:
         setattr(settings, key, value.strip().lower() in ("1", "true", "yes", "on"))
     elif key in _INT_FIELDS:
         setattr(settings, key, int(value))
+    elif key in _FLOAT_FIELDS:
+        setattr(settings, key, float(value))
     elif key in _STRING_FIELDS or hasattr(settings, key):
         setattr(settings, key, value.strip())
