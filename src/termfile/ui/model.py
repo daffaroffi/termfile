@@ -25,6 +25,7 @@ class FileListModel:
         self.cursor: int = 0
         self.selected: set[int] = set()  # indices into entries
         self.filter: str = ""
+        self.filter_substring: bool = False  # True when filter is a substring match
         self.error: str | None = None
         self._selection_anchor: int | None = None
 
@@ -44,13 +45,13 @@ class FileListModel:
             self.cursor = 0
             return
         self.error = None
-        self.entries = sort_entries(
-            filter_pattern(
-                filter_hidden(raw, self.settings.show_hidden),
-                self.filter,
-            ),
-            self.settings.sort_mode,
-        )
+        visible = filter_hidden(raw, self.settings.show_hidden)
+        if self.filter_substring:
+            query = self.filter.lower()
+            visible = [e for e in visible if query in e.name.lower()]
+        else:
+            visible = filter_pattern(visible, self.filter)
+        self.entries = sort_entries(visible, self.settings.sort_mode)
         self.cursor = self._index_of_name(target) if target else 0
         self.selected = {i for i in self.selected if i < len(self.entries)}
         self._clamp_cursor()
@@ -147,6 +148,13 @@ class FileListModel:
 
     def set_filter(self, text: str) -> None:
         self.filter = text
+        self.filter_substring = False
+        self.reload()
+
+    def set_filter_substring(self, text: str) -> None:
+        """Filter by case-insensitive substring (type-ahead quick filter)."""
+        self.filter = text
+        self.filter_substring = bool(text)
         self.reload()
 
     def clear_filter(self) -> None:
