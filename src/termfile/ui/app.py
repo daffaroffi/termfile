@@ -23,13 +23,16 @@ from ..ops.delete import delete_path
 from ..ops.journal import Journal, JournalEntry, KIND_CREATE, KIND_MKDIR, KIND_MOVE, KIND_RENAME
 from ..ops.move import move_path
 from ..ops.rename import rename_path
+from ..ops.selection import Selection
 from ..ops.trash import trash_path
 from ..utils.grep import GrepOptions, grep_files
 from ..utils.search import SearchOptions, find_files
 from . import theme
 from .dialogs import ConfirmDialog
+from .filterbox import FilterBox
 from .help import HELP_LINES
 from .keymap import KeyMapper
+from .layout import split_horizontal
 from .model import FileListModel
 from .preview import preview_text
 from .pager import Pager
@@ -40,6 +43,7 @@ from .view import (
     draw_header,
     draw_help,
     draw_list,
+    draw_preview,
     draw_prompt,
     draw_status,
 )
@@ -115,6 +119,9 @@ class Application:
         self.pager = Pager()
         self.journal = Journal()
         self.log_lines = []
+        self.marked = Selection()
+        self.quick_filter = FilterBox()
+        self.preview_panel = bool(self.settings.preview_panel)
 
     @property
     def model(self) -> FileListModel:
@@ -168,13 +175,23 @@ class Application:
         p = self.prompt
         if key == "enter":
             value = p.commit()
+            mode = self.input_mode
             self.input_mode = None
             if value:
                 self._submit_prompt(value)
+            elif mode == "quick_filter":
+                self.quick_filter.stop()
+                self.model.clear_filter()
         elif key == "escape":
+            if self.input_mode == "quick_filter":
+                self.quick_filter.stop()
+                self.model.clear_filter()
             self.input_mode = None
         elif key == "backspace":
             p.delete_before()
+            if self.input_mode == "quick_filter":
+                self.quick_filter.backspace()
+                self.model.set_filter_substring(self.quick_filter.query)
         elif key == "left":
             p.move_left()
         elif key == "right":
@@ -191,6 +208,12 @@ class Application:
             p.history_forward()
         elif key == "tab":
             self._tab_complete()
+        elif self.input_mode == "quick_filter":
+            # type-ahead: characters filter the list in real time
+            if key.isprintable():
+                self.quick_filter.insert(key)
+                p.insert_text(key)  # keep the prompt buffer in sync for commit
+                self.model.set_filter_substring(self.quick_filter.query)
         elif key:
             # single chars from the keyboard, but also whole strings in
             # tests / paste scenarios
@@ -215,6 +238,9 @@ class Application:
             self._do_touch(value)
         elif mode == "find":
             self._do_find(value)
+        elif mode == "quick_filter":
+            self.quick_filter.stop()
+            self.model.set_filter_substring(value)
 
     # -- actions -------------------------------------------------------------
 
@@ -302,6 +328,19 @@ class Application:
             self.keymapper.reset_pending()
         elif action == "toggle_theme":
             self.settings.color = not self.settings.color
+        elif action == "quick_filter":
+            self.quick_filter.start()
+            self._open_prompt("quick_filter", self.model.filter)
+        elif action == "mark":
+            entry = self.model.cursor_entry()
+            if entry is not None:
+                marked = self.marked.toggle(entry.path)
+                self.message = "marked" if marked else "unmarked"
+        elif action == "clear_marked":
+            self.marked.clear()
+            self.message = "cleared marked items"
+        elif action == "preview_toggle":
+            self.preview_panel = not self.preview_panel
 
     # -- navigation ----------------------------------------------------------
 
@@ -341,11 +380,17 @@ class Application:
 
     # -- clipboard -----------------------------------------------------------
 
+    def _target_paths(self) -> list[Path]:
+        """Paths to operate on: marked set first, then range selection, then cursor."""
+        if self.marked.count:
+            return self.marked.paths()
+        return [e.path for e in self.model.selection_or_cursor()]
+
     def _buffer_copy_or_cut(self, mode: str) -> None:
-        entries = self.model.selection_or_cursor()
-        if not entries:
+        paths = self._target_paths()
+        if not paths:
             return
-        self.clipboard.set([e.path for e in entries], mode)
+        self.clipboard.set(paths, mode)
         self.message = self.clipboard.describe()
 
     def _paste_buffer(self) -> None:
@@ -378,32 +423,33 @@ class Application:
     # -- file ops ------------------------------------------------------------
 
     def _ask_delete(self) -> None:
-        entries = self.model.selection_or_cursor()
-        if not entries:
+        paths = self._target_paths()
+        if not paths:
             return
         self.confirm.reset(
-            f"Hapus {len(entries)} item? (trash={self.settings.use_trash})",
+            f"Hapus {len(paths)} item? (trash={self.settings.use_trash})",
             default=False,
         )
         self.input_mode = "confirm"
-        self._confirm_pending = ("delete", entries)
+        self._confirm_pending = ("delete", paths)
 
     def _execute_confirm_action(self) -> None:
         pending = getattr(self, "_confirm_pending", None)
         if not pending:
             return
-        kind, entries = pending
+        kind, paths = pending
         self._confirm_pending = None
         if kind == "delete":
             try:
-                for entry in entries:
+                for path in paths:
                     if self.settings.use_trash:
-                        trash_path(entry.path)
+                        trash_path(path)
                     else:
-                        delete_path(entry.path)
-                self.message = f"deleted {len(entries)} item(s)"
+                        delete_path(path)
+                self.message = f"deleted {len(paths)} item(s)"
             except Exception as exc:  # noqa: BLE001
                 self.error_message = str(exc)
+            self.marked.clear()
             self.model.reload()
 
     def _do_rename(self, new_name: str) -> None:
@@ -439,12 +485,12 @@ class Application:
         self.model.reload()
 
     def _zip_selection(self) -> None:
-        entries = self.model.selection_or_cursor()
-        if not entries:
+        paths = self._target_paths()
+        if not paths:
             return
         out = self.model.cwd / ((self.model.current_name() or "archive") + ".zip")
         try:
-            archive_many([e.path for e in entries], out)
+            archive_many(paths, out)
             self.message = f"archived to {out.name}"
         except Exception as exc:  # noqa: BLE001
             self.error_message = str(exc)
@@ -622,15 +668,32 @@ class Application:
         import curses
 
         header = self.screen.subwin(1, width, 0, 0)
-        list_win = self.screen.subwin(max(1, height - 3), width, 1, 0)
+        body_height = max(1, height - 3)
+        list_win = self.screen.subwin(body_height, width, 1, 0)
         status = self.screen.subwin(1, width, height - 2, 0)
         prompt_win = self.screen.subwin(1, width, height - 1, 0)
 
-        draw_header(header, self.model, self.view)
-        draw_list(list_win, self.model)
+        columns = None
+        if self.settings.detail_columns:
+            columns = ["mode", "size", "date"]
+        preview_win = None
+        if self.preview_panel:
+            list_rect, preview_rect = split_horizontal(body_height, width, self.settings.preview_ratio)
+            list_win = self.screen.subwin(list_rect.height, list_rect.width, 1 + list_rect.y, list_rect.x)
+            preview_win = self.screen.subwin(preview_rect.height, preview_rect.width, 1 + preview_rect.y, preview_rect.x)
 
+        draw_header(header, self.model, self.view)
+        draw_list(list_win, self.model, columns)
+        if preview_win is not None:
+            lines: list[str] = []
+            entry = self.model.cursor_entry()
+            if entry is not None and not entry.is_dir and previewable(entry.name):
+                lines = preview_text(entry.path, self.settings.preview_max_bytes)
+            draw_preview(preview_win, lines)
+
+        extra = f"{self.marked.count} marked" if self.marked.count else ""
         buffer_desc = self.clipboard.describe()
-        text = status_text(self.model, buffer_desc, self.message or self.error_message)
+        text = status_text(self.model, buffer_desc, self.message or self.error_message, extra)
         draw_status(status, text, error=bool(self.error_message))
 
         if self.input_mode == "confirm":

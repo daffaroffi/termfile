@@ -363,3 +363,80 @@ def test_quit_saves_session(tmp_path, monkeypatch):
     app.handle_action("quit")
     loaded = Session.load()
     assert loaded.cwd == str(tmp_path)
+
+
+def test_mark_and_clear_marked(tmp_path):
+    for name in ("a.txt", "b.txt", "c.txt"):
+        (tmp_path / name).write_text("x")
+    app, _ = make_app(tmp_path)
+    app.model.move_down()
+    app.handle_action("mark")
+    assert app.marked.count == 1
+    app.model.move_down()
+    app.handle_action("mark")
+    assert app.marked.count == 2
+    app.handle_action("mark")
+    assert app.marked.count == 1
+    app.handle_action("clear_marked")
+    assert app.marked.count == 0
+
+
+def test_marked_paths_used_for_copy(tmp_path):
+    (tmp_path / "a.txt").write_text("data")
+    app, _ = make_app(tmp_path)
+    app.model.move_down()
+    app.handle_action("mark")
+    app.handle_action("copy")
+    paths = app.clipboard.paths
+    assert len(paths) == 1
+    assert paths[0].name == "a.txt"
+
+
+def test_quick_filter_types_and_narrows(tmp_path):
+    (tmp_path / "alpha.log").write_text("x")
+    (tmp_path / "beta.txt").write_text("x")
+    app, _ = make_app(tmp_path)
+    app.handle_action("quick_filter")
+    assert app.input_mode == "quick_filter"
+    app._feed_prompt("a")
+    app._feed_prompt("l")
+    assert app.model.count() == 1
+    assert app.model.entries[0].name == "alpha.log"
+    app._feed_prompt("z")
+    assert app.model.count() == 0
+    app._feed_prompt("backspace")
+    assert app.model.count() == 1
+    app._feed_prompt("escape")
+    assert app.input_mode is None
+    assert app.model.count() == 2  # filter cleared
+
+
+def test_preview_toggle_flips_panel(tmp_path):
+    app, _ = make_app(tmp_path)
+    assert app.preview_panel is False
+    app.handle_action("preview_toggle")
+    assert app.preview_panel is True
+    app.handle_action("preview_toggle")
+    assert app.preview_panel is False
+
+
+def test_quick_filter_commit_keeps_filter(tmp_path):
+    (tmp_path / "keep.log").write_text("x")
+    (tmp_path / "drop.txt").write_text("x")
+    app, _ = make_app(tmp_path)
+    app.handle_action("quick_filter")
+    app._feed_prompt("keep")
+    app._feed_prompt("enter")
+    assert app.model.count() == 1
+    assert app.input_mode is None
+
+
+def test_quick_filter_escape_clears(tmp_path):
+    (tmp_path / "keep.log").write_text("x")
+    (tmp_path / "drop.txt").write_text("x")
+    app, _ = make_app(tmp_path)
+    app.handle_action("quick_filter")
+    app._feed_prompt("keep")
+    app._feed_prompt("escape")
+    assert app.model.count() == 2
+    assert app.model.filter == ""
