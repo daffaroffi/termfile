@@ -57,6 +57,39 @@ def build_parser() -> argparse.ArgumentParser:
         help="restore the previous session (tabs and directory)",
     )
     parser.add_argument(
+        "-l", "--list",
+        action="store_true",
+        help="print a directory listing and exit (scripting friendly)",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="emit JSON output (with --list)",
+    )
+    parser.add_argument(
+        "-a", "--all",
+        action="store_true",
+        help="include hidden entries (with --list)",
+    )
+    parser.add_argument(
+        "--du",
+        metavar="PATH",
+        default=None,
+        help="print disk usage for a path and exit",
+    )
+    parser.add_argument(
+        "--checksum",
+        metavar="PATH",
+        default=None,
+        help="print the sha256 checksum of a file and exit",
+    )
+    parser.add_argument(
+        "--grep",
+        metavar="PATTERN",
+        default=None,
+        help="search file contents under start_dir and print matches",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"termfile {__version__}",
@@ -86,6 +119,9 @@ def main(argv: list[str] | None = None) -> int:
         print(load_settings(explicit_path=args.config).to_ini())
         return 0
 
+    if args.list or args.du or args.checksum or args.grep:
+        return _run_oneshot(args, start_dir)
+
     if args.exec is not None:
         return _run_scripted(args.exec, args.file, start_dir)
 
@@ -106,6 +142,29 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     return run(start_dir=start_dir, config_path=args.config, color=not args.no_color)
+
+
+def _run_oneshot(args, cwd: str) -> int:
+    """Run a single non-interactive command and print the result."""
+    from .core.oneshot import checksum_output, du_output, grep_output, list_output
+
+    try:
+        if args.checksum:
+            print(checksum_output(args.checksum))
+            return 0
+        if args.du:
+            print(du_output(args.du))
+            return 0
+        if args.grep:
+            print(grep_output(args.grep, cwd))
+            return 0
+        if args.list:
+            print(list_output(cwd, show_hidden=args.all, as_json=args.json))
+            return 0
+    except Exception as exc:  # noqa: BLE001
+        sys.stderr.write(f"termfile: {exc}\n")
+        return 2
+    return 0
 
 
 def _run_scripted(script: str, script_file: str | None, cwd: str) -> int:
