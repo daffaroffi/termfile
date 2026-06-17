@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 
 from ..core.errors import ConfigError
+from .aliases import Aliases
 from .defaults import Settings
 
 _DEFAULTS_FILE = "termfile.conf"
@@ -69,6 +70,22 @@ def load_settings(
             _apply(settings, key, env[env_key])
 
     return settings
+
+
+def load_aliases(explicit_path: str | os.PathLike | None = None) -> Aliases:
+    """Load ``[aliases]`` from the same config sources as settings."""
+    aliases = Aliases()
+    candidates = [Path(explicit_path)] if explicit_path else [default_config_path()]
+    parser = configparser.ConfigParser()
+    for candidate in candidates:
+        if candidate.exists():
+            try:
+                parser.read(candidate, encoding="utf-8")
+            except configparser.Error:
+                continue
+    if parser.has_section("aliases"):
+        aliases.from_ini_section(parser["aliases"])
+    return aliases
 
 
 def _apply(settings: Settings, key: str, value: str) -> None:
