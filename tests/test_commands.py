@@ -231,3 +231,59 @@ def test_execute_zip_and_extract(tmp_path):
     archive_arg = (tmp_path / "out.zip").as_posix()
     execute(parse_command(f":extract {archive_arg}"), extract_ctx)
     assert (dest / "data.txt").read_text() == "payload"
+
+
+def test_execute_tree_command(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "guide.md").write_text("x")
+    (tmp_path / "readme.txt").write_text("x")
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    execute(parse_command(":tree"), ctx)
+    assert any("docs" in m for m in messages)
+    assert any("guide.md" in m for m in messages)
+
+
+def test_execute_compare_command(tmp_path):
+    left = tmp_path / "left"
+    right = tmp_path / "right"
+    left.mkdir()
+    right.mkdir()
+    (left / "same.txt").write_text("identical")
+    (right / "same.txt").write_text("identical")
+    (left / "only-left.txt").write_text("x")
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    result = execute(parse_command(":compare left right"), ctx)
+    assert "only-left.txt" in result.only_left
+    assert any("only-left.txt" in m for m in messages)
+
+
+def test_execute_atomic_command(tmp_path):
+    target = tmp_path / "conf.txt"
+    ctx, _ = _make_ctx(tmp_path, use_trash=lambda p: False)
+    execute(parse_command(":atomic conf.txt hello server"), ctx)
+    assert target.read_text() == "hello server\n"
+
+
+def test_parse_expands_aliases():
+    from termfile.core.commands import set_aliases
+
+    set_aliases({"d": "ls", "q": "rm"})
+    try:
+        cmd = parse_command(":d")
+        assert cmd.name == "ls"
+        cmd = parse_command(":q notes.txt")
+        assert cmd.name == "rm"
+        assert cmd.args == ["notes.txt"]
+    finally:
+        set_aliases(None)
+
+
+def test_parse_ignores_unknown_aliases():
+    from termfile.core.commands import set_aliases
+
+    set_aliases({"d": "ls"})
+    try:
+        with pytest.raises(ValueError):
+            parse_command(":nope x")
+    finally:
+        set_aliases(None)

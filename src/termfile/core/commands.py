@@ -45,6 +45,10 @@ COMMANDS: dict[str, tuple[int, int | None, str]] = {
     "inspect": (1, 1, "show a detailed summary of a file"),
     "dupes": (0, 2, "find duplicate files (dupes [min-size] [--delete])"),
     "mirror": (2, 3, "mirror source to destination (mirror src dst [--delete-extra])"),
+    "tree": (0, 2, "print a directory tree (tree [path] [depth])"),
+    "compare": (2, 2, "compare two directories (compare left right)"),
+    "trash": (0, 1, "list trash or restore (trash [--restore name])"),
+    "atomic": (2, None, "atomically write text to a file (atomic file text...)"),
     "help": (0, 0, "show this help"),
 }
 
@@ -70,6 +74,7 @@ class CommandContext:
     error: callable = lambda message: None  # type: ignore[assignment]
     trash_enabled: bool = True
     use_trash: callable = None  # type: ignore[assignment]
+    aliases: dict[str, str] | None = None
 
     def resolve(self, *parts: str) -> Path:
         """Resolve command args relative to cwd (tolerating ~)."""
@@ -87,6 +92,8 @@ def parse_command(line: str) -> Command | None:
         return None
     if line.startswith(":"):
         line = line[1:].strip()
+    line = expand_aliases(line)
+    line = line.strip()
     parts = shlex.split(line)
     if not parts:
         return None
@@ -100,6 +107,32 @@ def parse_command(line: str) -> Command | None:
     if max_args is not None and len(args) > max_args:
         raise ValueError(f"{name}: too many arguments")
     return Command(name=name, args=args, raw=line)
+
+
+def expand_aliases(line: str, aliases: dict[str, str] | None = None) -> str:
+    """Expand the leading token when it matches a configured alias.
+
+    Uses the module-level registry populated by :func:`set_aliases` (called
+    by the TUI and scripting engine from config).
+    """
+    aliases = aliases if aliases is not None else _ACTIVE_ALIASES
+    if not aliases:
+        return line
+    parts = shlex.split(line)
+    if not parts or parts[0] not in aliases:
+        return line
+    replacement = aliases[parts[0]]
+    rest = line[len(parts[0]):]
+    return (replacement + rest).strip()
+
+
+_ACTIVE_ALIASES: dict[str, str] = {}
+
+
+def set_aliases(aliases: dict[str, str] | None) -> None:
+    """Set the active alias map for command parsing."""
+    global _ACTIVE_ALIASES
+    _ACTIVE_ALIASES = dict(aliases or {})
 
 
 def command_help_text() -> str:
@@ -341,6 +374,45 @@ def execute(command: Command, ctx: CommandContext):
         result = mirror_tree(src, dst, delete_extra=delete_extra)
         ctx.notify(result.summary())
         return result
+    if name == "tree":
+        from ..utils.tree import build_tree
+
+        target = ctx.resolve(args[0]) if args else ctx.cwd
+        depth = int(args[1]) if len(args) > 1 else None
+        for line in build_tree(target, max_depth=depth):
+            ctx.notify(line)
+        ctx.notify(f"tree of {target}")
+        return None
+    if name == "compare":
+        from ..core.dircmp import compare_dirs
+
+        result = compare_dirs(ctx.resolve(args[0]), ctx.resolve(args[1]))
+        for line in result.render().splitlines():
+            ctx.notify(line)
+        return result
+    if name == "trash":
+        from ..ops.trashrestore import list_trash, restore_item
+
+        if args and args[0] == "--restore":
+            name = args[1] if len(args) > 1 else ""
+            items = list_trash()
+            match = next((i for i in items if i.name == name), None)
+            if match is None:
+                raise ValueError(f"trash: no such item {name}")
+            restored = restore_item(match, force_original=False)
+            ctx.notify(f"restored {restored.name} to cwd")
+            return restored
+        for item in list_trash()[:20]:
+            ctx.notify(f"{item.name}  (was {item.original})")
+        return None
+    if name == "atomic":
+        from ..ops.atomic import atomic_write
+
+        target = ctx.resolve(args[0])
+        content = " ".join(args[1:]) + "\n"
+        atomic_write(target, content.encode())
+        ctx.notify(f"atomically wrote {target.name}")
+        return target
     if name == "help":
         ctx.notify(command_help_text())
         return None
