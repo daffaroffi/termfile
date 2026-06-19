@@ -10,8 +10,9 @@ import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..config.loader import load_aliases
 from ..ops.trash import trash_path
-from .commands import CommandContext, execute, parse_command
+from .commands import CommandContext, execute, parse_command, set_aliases
 
 
 @dataclass
@@ -27,8 +28,17 @@ class ScriptResult:
         return "\n".join(self.lines)
 
 
-def run_script(script: str, cwd: str | Path, trash_enabled: bool = True) -> ScriptResult:
+def run_script(
+    script: str,
+    cwd: str | Path,
+    trash_enabled: bool = True,
+    aliases: dict[str, str] | None = None,
+) -> ScriptResult:
     """Execute a multi-line command script; returns a ScriptResult."""
+    if aliases is not None:
+        set_aliases(aliases)
+    else:
+        set_aliases(load_aliases().entries)
     result = ScriptResult()
     messages: list[str] = []
 

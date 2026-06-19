@@ -13,9 +13,9 @@ from pathlib import Path
 from ..config.bookmarks import Bookmarks
 from ..config.defaults import Settings
 from ..config.history import NavHistory
-from ..config.loader import load_settings
+from ..config.loader import load_aliases, load_settings
 from ..config.session import Session
-from ..core.commands import CommandContext, execute, parse_command
+from ..core.commands import CommandContext, execute, parse_command, set_aliases
 from ..ops import buffers as buffer_ops
 from ..ops.archives_ops import archive_many, extract_archive_to
 from ..ops.copy import copy_path
@@ -102,6 +102,7 @@ class Application:
     def __init__(self, screen, start_dir: str, settings: Settings | None = None):
         self.screen = screen
         self.settings = settings or load_settings()
+        set_aliases(load_aliases().entries)
         self.tabs = TabSet(FileListModel(start_dir, self.settings))
         self.keymapper = KeyMapper(self.settings)
         self.prompt = Prompt()
