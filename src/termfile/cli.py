@@ -90,6 +90,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="search file contents under start_dir and print matches",
     )
     parser.add_argument(
+        "--watch",
+        metavar="N",
+        type=int,
+        default=None,
+        help="watch start_dir for changes and print events for N polls",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"termfile {__version__}",
@@ -119,8 +126,8 @@ def main(argv: list[str] | None = None) -> int:
         print(load_settings(explicit_path=args.config).to_ini())
         return 0
 
-    if args.list or args.du or args.checksum or args.grep:
-        return _run_oneshot(args, start_dir)
+    if args.watch is not None:
+        return _run_watch(args.watch, start_dir)
 
     if args.exec is not None:
         return _run_scripted(args.exec, args.file, start_dir)
@@ -164,6 +171,18 @@ def _run_oneshot(args, cwd: str) -> int:
     except Exception as exc:  # noqa: BLE001
         sys.stderr.write(f"termfile: {exc}\n")
         return 2
+    return 0
+
+
+def _run_watch(polls: int, cwd: str) -> int:
+    """Poll the directory and print change events."""
+    from .utils.watcher import Watcher
+
+    watcher = Watcher(cwd, interval=1.0, on_event=lambda e: print(e.render()))
+    try:
+        watcher.run(iterations=polls)
+    except KeyboardInterrupt:
+        return 130
     return 0
 
 
