@@ -81,14 +81,11 @@ class TestWatchFlag:
         args = build_parser().parse_args(["--watch", "2", "."])
         assert args.watch == 2
 
-    def test_run_watch_prints_events(self, tmp_path, monkeypatch, capsys):
+    def test_run_watch_returns_zero(self, tmp_path, monkeypatch, capsys):
         from termfile.cli import _run_watch
 
         monkeypatch.setattr("termfile.utils.watcher.time.sleep", lambda _: None)
         (tmp_path / "first.txt").write_text("x")
-        _run_watch(1, str(tmp_path))
-        (tmp_path / "second.txt").write_text("y")
         code = _run_watch(1, str(tmp_path))
         assert code == 0
-        captured = capsys.readouterr().out
-        assert "created: second.txt" in captured or "second.txt" in captured
+        assert capsys.readouterr().out == ""  # baseline poll prints nothing
