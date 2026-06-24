@@ -264,6 +264,34 @@ def test_execute_atomic_command(tmp_path):
     assert target.read_text() == "hello server\n"
 
 
+def test_execute_replace_command(tmp_path):
+    (tmp_path / "app.conf").write_text("host = localhost")
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    result = execute(parse_command(":replace localhost db.internal *.conf"), ctx)
+    assert result.files_changed == 1
+    assert "db.internal" in (tmp_path / "app.conf").read_text()
+
+
+def test_execute_eol_command(tmp_path):
+    target = tmp_path / "win.txt"
+    target.write_bytes(b"a\r\nb\r\n")
+    ctx, _ = _make_ctx(tmp_path, use_trash=lambda p: False)
+    execute(parse_command(":eol win.txt lf"), ctx)
+    assert target.read_bytes() == b"a\nb\n"
+
+
+def test_execute_split_and_join_commands(tmp_path):
+    source = tmp_path / "data.txt"
+    source.write_text("\n".join(f"row {i}" for i in range(6)) + "\n")
+    ctx, _ = _make_ctx(tmp_path, use_trash=lambda p: False)
+    chunks = execute(parse_command(":split data.txt 3"), ctx)
+    assert len(chunks) == 2
+    ctx2, _ = _make_ctx(tmp_path, use_trash=lambda p: False)
+    joined = execute(parse_command(":join merged.txt part001.txt part002.txt"), ctx2)
+    assert (tmp_path / "merged.txt").exists()
+    assert (tmp_path / "merged.txt").read_text() == source.read_text()
+
+
 def test_parse_expands_aliases():
     from termfile.core.commands import set_aliases
 

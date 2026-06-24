@@ -49,6 +49,10 @@ COMMANDS: dict[str, tuple[int, int | None, str]] = {
     "compare": (2, 2, "compare two directories (compare left right)"),
     "trash": (0, 1, "list trash or restore (trash [--restore name])"),
     "atomic": (2, None, "atomically write text to a file (atomic file text...)"),
+    "replace": (2, None, "bulk find-and-replace (replace needle new [glob] [--regex])"),
+    "eol": (1, 2, "normalize line endings (eol file [lf|crlf])"),
+    "split": (2, 2, "split a text file into chunks (split file lines)"),
+    "join": (2, None, "join files into one (join dest file1 file2 ...)"),
     "help": (0, 0, "show this help"),
 }
 
@@ -413,6 +417,37 @@ def execute(command: Command, ctx: CommandContext):
         atomic_write(target, content.encode())
         ctx.notify(f"atomically wrote {target.name}")
         return target
+    if name == "replace":
+        from ..utils.textbulk import replace_in_files
+
+        needle = args[0]
+        replacement = args[1]
+        glob_pattern = args[2] if len(args) > 2 and not args[2].startswith("--") else None
+        regex = any(a == "--regex" for a in args)
+        result = replace_in_files(ctx.cwd, needle, replacement, glob_pattern, regex=regex)
+        ctx.notify(result.summary())
+        return result
+    if name == "eol":
+        from ..utils.textbulk import normalize_line_endings
+
+        newline = {"crlf": "\r\n", "lf": "\n"}.get(args[1], "\n") if len(args) > 1 else "\n"
+        written = normalize_line_endings(ctx.resolve(args[0]), newline)
+        ctx.notify(f"normalized {args[0]} ({written} bytes)")
+        return written
+    if name == "split":
+        from ..utils.textbulk import split_file
+
+        chunks = split_file(ctx.resolve(args[0]), int(args[1]))
+        ctx.notify(f"split into {len(chunks)} chunk(s)")
+        return chunks
+    if name == "join":
+        from ..utils.textbulk import join_files
+
+        dest = ctx.resolve(args[0])
+        sources = [ctx.resolve(a) for a in args[1:]]
+        lines = join_files(sources, dest)
+        ctx.notify(f"joined {len(sources)} file(s) into {dest.name} ({lines} lines)")
+        return dest
     if name == "help":
         ctx.notify(command_help_text())
         return None
