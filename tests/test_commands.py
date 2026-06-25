@@ -292,6 +292,14 @@ def test_execute_split_and_join_commands(tmp_path):
     assert (tmp_path / "merged.txt").read_text() == source.read_text()
 
 
+def test_execute_sort_command(tmp_path):
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    result = execute(parse_command(":sort size"), ctx)
+    assert result == "size"
+    execute(parse_command(":sort"), ctx)
+    assert any("sort modes" in m for m in messages)
+
+
 def test_parse_expands_aliases():
     from termfile.core.commands import set_aliases
 

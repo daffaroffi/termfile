@@ -53,6 +53,7 @@ COMMANDS: dict[str, tuple[int, int | None, str]] = {
     "eol": (1, 2, "normalize line endings (eol file [lf|crlf])"),
     "split": (2, 2, "split a text file into chunks (split file lines)"),
     "join": (2, None, "join files into one (join dest file1 file2 ...)"),
+    "sort": (0, 1, "set list sort mode (sort [name|size|mtime|ext|type])"),
     "help": (0, 0, "show this help"),
 }
 
@@ -448,6 +449,15 @@ def execute(command: Command, ctx: CommandContext):
         lines = join_files(sources, dest)
         ctx.notify(f"joined {len(sources)} file(s) into {dest.name} ({lines} lines)")
         return dest
+    if name == "sort":
+        from ..core.sorting import SORT_MODES
+
+        mode = args[0] if args else None
+        if mode is None or mode not in SORT_MODES:
+            ctx.notify("sort modes: " + ", ".join(SORT_MODES))
+            return mode or ""
+        ctx.notify(f"sort mode set to {mode}")
+        return mode
     if name == "help":
         ctx.notify(command_help_text())
         return None
