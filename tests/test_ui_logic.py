@@ -162,6 +162,22 @@ def test_status_shows_count_and_cursor(tmp_path):
     assert "buffer kosong" in text
 
 
+def test_status_shows_selected_size(tmp_path):
+    from termfile.ui.statusbar import selected_size_text
+
+    model = _populated_model(tmp_path)
+    model.reload()
+    assert selected_size_text(model) == ""  # nothing selected
+    model.move_down()  # a.txt (3 bytes)
+    model.toggle_select()
+    model.move_down()  # b.txt (3 bytes)
+    model.toggle_select()
+    assert "6 B" in selected_size_text(model)
+    text = status_text(model, "")
+    assert "selected" in text
+    assert "6 B" in text
+
+
 def test_progress_bar():
     assert "50%" in render_progress(10, 20)
     assert render_progress(20, 20).startswith("[")

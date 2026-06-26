@@ -15,6 +15,15 @@ def header_text(model: FileListModel, view_name: str) -> str:
     )
 
 
+def selected_size_text(model: FileListModel) -> str:
+    """Return a humanized total size of all selected entries."""
+    entries = model.selected_entries()
+    total = sum(e.sortable_size for e in entries if not e.is_dir)
+    if total == 0 and not entries:
+        return ""
+    return human_size(total)
+
+
 def status_text(
     model: FileListModel,
     buffer_desc: str,
@@ -25,10 +34,11 @@ def status_text(
     selected = len(model.selected)
     hidden = "H" if model.settings.show_hidden else "."
     error = model.error or ""
+    size_text = selected_size_text(model) if selected else ""
     parts = [
         f"{model.current_name() or '/'}",
         f"{count} item{'' if count == 1 else 's'}",
-        f"{selected} selected" if selected else "",
+        f"{selected} selected ({size_text})" if selected else "",
         buffer_desc if buffer_desc else "",
         f"[{hidden}]",
         extra,
