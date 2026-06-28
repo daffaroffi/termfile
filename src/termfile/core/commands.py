@@ -54,6 +54,8 @@ COMMANDS: dict[str, tuple[int, int | None, str]] = {
     "split": (2, 2, "split a text file into chunks (split file lines)"),
     "join": (2, None, "join files into one (join dest file1 file2 ...)"),
     "sort": (0, 1, "set list sort mode (sort [name|size|mtime|ext|type])"),
+    "audit": (0, 1, "scan for risky permissions (audit [path])"),
+    "perms": (1, 1, "show permission summary (perms path)"),
     "help": (0, 0, "show this help"),
 }
 
@@ -458,6 +460,21 @@ def execute(command: Command, ctx: CommandContext):
             return mode or ""
         ctx.notify(f"sort mode set to {mode}")
         return mode
+    if name == "audit":
+        from ..utils.security import audit_tree
+
+        target = ctx.resolve(args[0]) if args else ctx.cwd
+        report = audit_tree(target)
+        for finding in report.findings[:50]:
+            ctx.notify(finding.render())
+        ctx.notify(report.summary())
+        return report
+    if name == "perms":
+        from ..utils.security import permission_summary
+
+        text = permission_summary(ctx.resolve(args[0]))
+        ctx.notify(text)
+        return text
     if name == "help":
         ctx.notify(command_help_text())
         return None

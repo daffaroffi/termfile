@@ -300,6 +300,22 @@ def test_execute_sort_command(tmp_path):
     assert any("sort modes" in m for m in messages)
 
 
+def test_execute_audit_command(tmp_path):
+    (tmp_path / "app.py").write_text("x")
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    report = execute(parse_command(":audit"), ctx)
+    assert report.scanned >= 1
+    assert any("clean" in m or "entries" in m for m in messages)
+
+
+def test_execute_perms_command(tmp_path):
+    (tmp_path / "app.py").write_text("x")
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    text = execute(parse_command(":perms app.py"), ctx)
+    assert len(text) == 10  # kind char + 9 permission chars
+    assert text[0] == "-"
+
+
 def test_parse_expands_aliases():
     from termfile.core.commands import set_aliases
 
