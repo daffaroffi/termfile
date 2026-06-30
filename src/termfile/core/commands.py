@@ -56,6 +56,8 @@ COMMANDS: dict[str, tuple[int, int | None, str]] = {
     "sort": (0, 1, "set list sort mode (sort [name|size|mtime|ext|type])"),
     "audit": (0, 1, "scan for risky permissions (audit [path])"),
     "perms": (1, 1, "show permission summary (perms path)"),
+    "manifest": (0, 1, "write a sha256 manifest (manifest [path])"),
+    "verify": (0, 1, "verify files against a manifest (verify [path])"),
     "help": (0, 0, "show this help"),
 }
 
@@ -475,6 +477,22 @@ def execute(command: Command, ctx: CommandContext):
         text = permission_summary(ctx.resolve(args[0]))
         ctx.notify(text)
         return text
+    if name == "manifest":
+        from ..utils.manifest import create_manifest
+
+        target = ctx.resolve(args[0]) if args else ctx.cwd
+        manifest = create_manifest(target)
+        ctx.notify(f"manifest written: {manifest.name}")
+        return manifest
+    if name == "verify":
+        from ..utils.manifest import verify_manifest
+
+        target = ctx.resolve(args[0]) if args else ctx.cwd
+        result = verify_manifest(target)
+        for path in result.mismatched + result.missing:
+            ctx.notify(f"FAIL {path}")
+        ctx.notify(result.summary())
+        return result
     if name == "help":
         ctx.notify(command_help_text())
         return None

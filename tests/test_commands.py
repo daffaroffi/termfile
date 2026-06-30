@@ -316,6 +316,17 @@ def test_execute_perms_command(tmp_path):
     assert text[0] == "-"
 
 
+def test_execute_manifest_and_verify(tmp_path):
+    (tmp_path / "app.txt").write_text("payload")
+    ctx, _ = _make_ctx(tmp_path, use_trash=lambda p: False)
+    manifest = execute(parse_command(":manifest"), ctx)
+    assert manifest.exists()
+    ctx2, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    result = execute(parse_command(":verify"), ctx2)
+    assert result.valid
+    assert any("verified" in m for m in messages)
+
+
 def test_parse_expands_aliases():
     from termfile.core.commands import set_aliases
 
