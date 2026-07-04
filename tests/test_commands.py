@@ -316,6 +316,16 @@ def test_execute_perms_command(tmp_path):
     assert text[0] == "-"
 
 
+def test_execute_gzip_commands(tmp_path):
+    (tmp_path / "log.txt").write_bytes(b"x" * 2000)
+    ctx, _ = _make_ctx(tmp_path, use_trash=lambda p: False)
+    gz = execute(parse_command(":gzip log.txt"), ctx)
+    assert gz.exists()
+    ctx2, _ = _make_ctx(tmp_path, use_trash=lambda p: False)
+    plain = execute(parse_command(":gunzip log.txt.gz"), ctx2)
+    assert plain.read_bytes() == b"x" * 2000
+
+
 def test_execute_manifest_and_verify(tmp_path):
     (tmp_path / "app.txt").write_text("payload")
     ctx, _ = _make_ctx(tmp_path, use_trash=lambda p: False)

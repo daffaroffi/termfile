@@ -58,6 +58,8 @@ COMMANDS: dict[str, tuple[int, int | None, str]] = {
     "perms": (1, 1, "show permission summary (perms path)"),
     "manifest": (0, 1, "write a sha256 manifest (manifest [path])"),
     "verify": (0, 1, "verify files against a manifest (verify [path])"),
+    "gzip": (1, 1, "compress a file (gzip path)"),
+    "gunzip": (1, 1, "decompress a gzip file (gunzip path.gz)"),
     "help": (0, 0, "show this help"),
 }
 
@@ -493,6 +495,19 @@ def execute(command: Command, ctx: CommandContext):
             ctx.notify(f"FAIL {path}")
         ctx.notify(result.summary())
         return result
+    if name == "gzip":
+        from ..utils.compress import gzip_file
+
+        result = gzip_file(ctx.resolve(args[0]))
+        pct = int((1 - result.ratio) * 100)
+        ctx.notify(f"compressed to {result.dest.name} ({pct}% smaller)")
+        return result.dest
+    if name == "gunzip":
+        from ..utils.compress import gunzip_file
+
+        result = gunzip_file(ctx.resolve(args[0]))
+        ctx.notify(f"decompressed to {result.dest.name}")
+        return result.dest
     if name == "help":
         ctx.notify(command_help_text())
         return None
