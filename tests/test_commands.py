@@ -316,6 +316,25 @@ def test_execute_perms_command(tmp_path):
     assert text[0] == "-"
 
 
+def test_execute_df_command(tmp_path):
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    usage = execute(parse_command(":df"), ctx)
+    assert usage.total > 0
+    assert any("used" in m for m in messages)
+
+
+def test_execute_top_command(tmp_path):
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "big.bin").write_bytes(b"x" * 100)
+    (tmp_path / "tiny").mkdir()
+    (tmp_path / "tiny" / "small.bin").write_bytes(b"y")
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    execute(parse_command(":top 2"), ctx)
+    joined = "\n".join(messages)
+    assert "data" in joined
+    assert "tiny" in joined
+
+
 def test_execute_gzip_commands(tmp_path):
     (tmp_path / "log.txt").write_bytes(b"x" * 2000)
     ctx, _ = _make_ctx(tmp_path, use_trash=lambda p: False)

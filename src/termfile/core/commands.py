@@ -60,6 +60,8 @@ COMMANDS: dict[str, tuple[int, int | None, str]] = {
     "verify": (0, 1, "verify files against a manifest (verify [path])"),
     "gzip": (1, 1, "compress a file (gzip path)"),
     "gunzip": (1, 1, "decompress a gzip file (gunzip path.gz)"),
+    "df": (0, 1, "show disk usage (df [path])"),
+    "top": (0, 2, "largest directories (top [limit] [path])"),
     "help": (0, 0, "show this help"),
 }
 
@@ -508,6 +510,22 @@ def execute(command: Command, ctx: CommandContext):
         result = gunzip_file(ctx.resolve(args[0]))
         ctx.notify(f"decompressed to {result.dest.name}")
         return result.dest
+    if name == "df":
+        from ..utils.fsinfo import disk_usage
+
+        target = ctx.resolve(args[0]) if args else ctx.cwd
+        usage = disk_usage(target)
+        ctx.notify(usage.render())
+        return usage
+    if name == "top":
+        from ..utils.fsinfo import largest_subdirectories
+        from ..utils.humanize import human_size
+
+        limit = int(args[0]) if args and args[0].isdigit() else 10
+        target = ctx.resolve(args[-1]) if len(args) > 1 else ctx.cwd
+        for name, size in largest_subdirectories(target, limit):
+            ctx.notify(f"{name}: {human_size(size)}")
+        return None
     if name == "help":
         ctx.notify(command_help_text())
         return None
