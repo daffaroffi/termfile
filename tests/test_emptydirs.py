@@ -8,7 +8,7 @@ def test_finds_nested_empty_dirs(tmp_path):
     (tmp_path / "full").mkdir()
     (tmp_path / "full" / "keep.txt").write_text("x")
     empty = find_empty_dirs(tmp_path)
-    names = {str(p.relative_to(tmp_path)) for p in empty}
+    names = {str(p.relative_to(tmp_path).as_posix()) for p in empty}
     assert "a" in names
     assert "a/b" in names
     assert "a/c" in names
