@@ -316,6 +316,19 @@ def test_execute_perms_command(tmp_path):
     assert text[0] == "-"
 
 
+def test_execute_emptydirs_command(tmp_path):
+    (tmp_path / "empty").mkdir()
+    (tmp_path / "full").mkdir()
+    (tmp_path / "full" / "f.txt").write_text("x")
+    ctx, _ = _make_ctx(tmp_path, use_trash=lambda p: False)
+    result = execute(parse_command(":emptydirs"), ctx)
+    assert len(result.empty) == 1
+    assert (tmp_path / "empty").is_dir()  # dry run keeps it
+    ctx2, _ = _make_ctx(tmp_path, use_trash=lambda p: False)
+    execute(parse_command(":emptydirs --delete"), ctx2)
+    assert not (tmp_path / "empty").exists()
+
+
 def test_execute_df_command(tmp_path):
     ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
     usage = execute(parse_command(":df"), ctx)

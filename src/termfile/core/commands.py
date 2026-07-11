@@ -62,6 +62,7 @@ COMMANDS: dict[str, tuple[int, int | None, str]] = {
     "gunzip": (1, 1, "decompress a gzip file (gunzip path.gz)"),
     "df": (0, 1, "show disk usage (df [path])"),
     "top": (0, 2, "largest directories (top [limit] [path])"),
+    "emptydirs": (0, 2, "find empty directories (emptydirs [path] [--delete])"),
     "help": (0, 0, "show this help"),
 }
 
@@ -526,6 +527,16 @@ def execute(command: Command, ctx: CommandContext):
         for name, size in largest_subdirectories(target, limit):
             ctx.notify(f"{name}: {human_size(size)}")
         return None
+    if name == "emptydirs":
+        from ..utils.emptydirs import prune_empty_dirs
+
+        delete = bool(args) and args[-1] == "--delete"
+        target = ctx.resolve(args[0]) if args and args[0] != "--delete" else ctx.cwd
+        result = prune_empty_dirs(target, dry_run=not delete)
+        for path in result.empty[:30]:
+            ctx.notify(str(path))
+        ctx.notify(result.summary())
+        return result
     if name == "help":
         ctx.notify(command_help_text())
         return None
