@@ -63,6 +63,7 @@ COMMANDS: dict[str, tuple[int, int | None, str]] = {
     "df": (0, 1, "show disk usage (df [path])"),
     "top": (0, 2, "largest directories (top [limit] [path])"),
     "emptydirs": (0, 2, "find empty directories (emptydirs [path] [--delete])"),
+    "report": (0, 2, "directory statistics (report [path] [--json|--csv])"),
     "help": (0, 0, "show this help"),
 }
 
@@ -537,6 +538,19 @@ def execute(command: Command, ctx: CommandContext):
             ctx.notify(str(path))
         ctx.notify(result.summary())
         return result
+    if name == "report":
+        from ..utils.report import build_report
+
+        fmt = next((a for a in args if a in ("--json", "--csv")), None)
+        target = ctx.resolve(args[0]) if args and not args[0].startswith("--") else ctx.cwd
+        report = build_report(target)
+        if fmt == "--json":
+            ctx.notify(report.to_json())
+        elif fmt == "--csv":
+            ctx.notify(report.to_csv())
+        else:
+            ctx.notify(report.render())
+        return report
     if name == "help":
         ctx.notify(command_help_text())
         return None

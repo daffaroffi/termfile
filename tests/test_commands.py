@@ -316,6 +316,17 @@ def test_execute_perms_command(tmp_path):
     assert text[0] == "-"
 
 
+def test_execute_report_command(tmp_path):
+    (tmp_path / "a.log").write_text("x" * 10)
+    ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    report = execute(parse_command(":report"), ctx)
+    assert report.total_files == 1
+    assert any("Report for" in m for m in messages)
+    ctx2, messages2 = _make_ctx(tmp_path, use_trash=lambda p: False)
+    execute(parse_command(":report --json"), ctx2)
+    assert any("total_files" in m for m in messages2)
+
+
 def test_execute_emptydirs_command(tmp_path):
     (tmp_path / "empty").mkdir()
     (tmp_path / "full").mkdir()
