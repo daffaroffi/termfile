@@ -27,6 +27,7 @@ _STRING_FIELDS = {
     "key_hidden", "key_search", "key_command", "key_help", "key_select",
     "key_sort", "key_quit_alt",
 }
+_SORT_MODES = ("name", "size", "mtime", "ext", "type")
 
 
 def default_config_path() -> Path:
@@ -90,11 +91,22 @@ def load_aliases(explicit_path: str | os.PathLike | None = None) -> Aliases:
 
 def _apply(settings: Settings, key: str, value: str) -> None:
     key = key.strip().lower()
-    if key in _BOOL_FIELDS:
-        setattr(settings, key, value.strip().lower() in ("1", "true", "yes", "on"))
-    elif key in _INT_FIELDS:
-        setattr(settings, key, int(value))
-    elif key in _FLOAT_FIELDS:
-        setattr(settings, key, float(value))
-    elif key in _STRING_FIELDS or hasattr(settings, key):
-        setattr(settings, key, value.strip())
+    try:
+        if key in _BOOL_FIELDS:
+            setattr(settings, key, value.strip().lower() in ("1", "true", "yes", "on"))
+        elif key in _INT_FIELDS:
+            parsed = int(value)
+            if key == "preview_max_bytes" and parsed < 0:
+                raise ValueError("preview_max_bytes must be non-negative")
+            setattr(settings, key, parsed)
+        elif key in _FLOAT_FIELDS:
+            parsed = float(value)
+            if key == "preview_ratio" and not 0.0 <= parsed <= 1.0:
+                raise ValueError("preview_ratio must be between 0 and 1")
+            setattr(settings, key, parsed)
+        elif key in _STRING_FIELDS or hasattr(settings, key):
+            if key == "sort_mode" and value.strip() not in _SORT_MODES:
+                raise ValueError(f"unknown sort mode: {value.strip()}")
+            setattr(settings, key, value.strip())
+    except (TypeError, ValueError) as exc:
+        raise ConfigError(f"invalid value for {key}: {value!r}") from exc

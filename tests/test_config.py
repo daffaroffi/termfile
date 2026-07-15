@@ -101,3 +101,36 @@ def test_nav_history_duplicate_visit_ignored():
     h = NavHistory("/a")
     h.visit("/a")
     assert len(h._back) == 1  # no duplicate push
+
+
+def test_invalid_sort_mode_rejected(tmp_path):
+    import pytest
+
+    from termfile.core.errors import ConfigError
+
+    conf = tmp_path / "bad.conf"
+    conf.write_text("[general]\nsort_mode = nonsense\n")
+    with pytest.raises(ConfigError):
+        load_settings(explicit_path=conf)
+
+
+def test_invalid_preview_ratio_rejected(tmp_path):
+    import pytest
+
+    from termfile.core.errors import ConfigError
+
+    conf = tmp_path / "bad.conf"
+    conf.write_text("[general]\npreview_ratio = 1.7\n")
+    with pytest.raises(ConfigError):
+        load_settings(explicit_path=conf)
+
+
+def test_invalid_int_rejected(tmp_path):
+    import pytest
+
+    from termfile.core.errors import ConfigError
+
+    conf = tmp_path / "bad.conf"
+    conf.write_text("[general]\npreview_max_bytes = many\n")
+    with pytest.raises(ConfigError):
+        load_settings(explicit_path=conf)
