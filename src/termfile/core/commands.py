@@ -64,6 +64,8 @@ COMMANDS: dict[str, tuple[int, int | None, str]] = {
     "top": (0, 2, "largest directories (top [limit] [path])"),
     "emptydirs": (0, 2, "find empty directories (emptydirs [path] [--delete])"),
     "report": (0, 2, "directory statistics (report [path] [--json|--csv])"),
+    "mtime": (1, 2, "set or show mtime (mtime path [epoch])"),
+    "age": (1, 1, "show seconds since last modified (age path)"),
     "help": (0, 0, "show this help"),
 }
 
@@ -551,6 +553,23 @@ def execute(command: Command, ctx: CommandContext):
         else:
             ctx.notify(report.render())
         return report
+    if name == "mtime":
+        from ..ops.timestamps import read_timestamps, set_mtime
+
+        target = ctx.resolve(args[0])
+        if len(args) > 1:
+            info = set_mtime(target, float(args[1]))
+            ctx.notify(info.render())
+            return info
+        info = read_timestamps(target)
+        ctx.notify(info.render())
+        return info
+    if name == "age":
+        from ..ops.timestamps import age_seconds
+
+        seconds = age_seconds(ctx.resolve(args[0]))
+        ctx.notify(f"{seconds:.0f} seconds since last modified")
+        return seconds
     if name == "help":
         ctx.notify(command_help_text())
         return None

@@ -316,6 +316,17 @@ def test_execute_perms_command(tmp_path):
     assert text[0] == "-"
 
 
+def test_execute_mtime_commands(tmp_path):
+    target = tmp_path / "f.txt"
+    target.write_text("x")
+    ctx, _ = _make_ctx(tmp_path, use_trash=lambda p: False)
+    info = execute(parse_command(":mtime f.txt 1000000000"), ctx)
+    assert abs(info.mtime - 1000000000) < 2
+    ctx2, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
+    age = execute(parse_command(":age f.txt"), ctx2)
+    assert age > 800000000  # epoch 1e9 is far in the past
+
+
 def test_execute_report_command(tmp_path):
     (tmp_path / "a.log").write_text("x" * 10)
     ctx, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
