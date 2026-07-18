@@ -324,7 +324,7 @@ def test_execute_mtime_commands(tmp_path):
     assert abs(info.mtime - 1000000000) < 2
     ctx2, messages = _make_ctx(tmp_path, use_trash=lambda p: False)
     age = execute(parse_command(":age f.txt"), ctx2)
-    assert age > 800000000  # epoch 1e9 is far in the past
+    assert age > 700000000  # epoch 1e9 is far in the past
 
 
 def test_execute_report_command(tmp_path):
