@@ -97,6 +97,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="watch start_dir for changes and print events for N polls",
     )
     parser.add_argument(
+        "--completions",
+        metavar="SHELL",
+        default=None,
+        help="print a completion script for bash, zsh or fish and exit",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"termfile {__version__}",
@@ -128,6 +134,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.watch is not None:
         return _run_watch(args.watch, start_dir)
+
+    if args.completions:
+        from .cli_complete import completion_script
+
+        print(completion_script(args.completions))
+        return 0
 
     if args.exec is not None:
         return _run_scripted(args.exec, args.file, start_dir)
