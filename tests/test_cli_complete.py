@@ -25,7 +25,7 @@ def test_zsh_starts_with_compdef():
 def test_fish_contains_complete_lines():
     script = fish_completion()
     assert "complete -c termfile" in script
-    assert "--du" in script
+    assert "-l du" in script
 
 
 def test_completion_script_dispatch():
