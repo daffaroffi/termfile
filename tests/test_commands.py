@@ -316,6 +316,16 @@ def test_execute_perms_command(tmp_path):
     assert text[0] == "-"
 
 
+def test_execute_brename_command(tmp_path):
+    (tmp_path / "a.txt").write_text("x")
+    (tmp_path / "b.txt").write_text("y")
+    ctx, _ = _make_ctx(tmp_path, use_trash=lambda p: False)
+    applied = execute(parse_command(":brename doc_{n}.txt *.txt"), ctx)
+    assert len(applied) == 2
+    assert (tmp_path / "doc_1.txt").exists()
+    assert (tmp_path / "doc_2.txt").exists()
+
+
 def test_execute_mtime_commands(tmp_path):
     target = tmp_path / "f.txt"
     target.write_text("x")

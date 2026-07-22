@@ -66,6 +66,7 @@ COMMANDS: dict[str, tuple[int, int | None, str]] = {
     "report": (0, 2, "directory statistics (report [path] [--json|--csv])"),
     "mtime": (1, 2, "set or show mtime (mtime path [epoch])"),
     "age": (1, 1, "show seconds since last modified (age path)"),
+    "brename": (1, 2, "batch rename with {n} or s/old/new/ (brename pattern [glob])"),
     "help": (0, 0, "show this help"),
 }
 
@@ -570,6 +571,18 @@ def execute(command: Command, ctx: CommandContext):
         seconds = age_seconds(ctx.resolve(args[0]))
         ctx.notify(f"{seconds:.0f} seconds since last modified")
         return seconds
+    if name == "brename":
+        from ..ui.rename_batch import apply_plan, build_plan
+
+        pattern = args[0]
+        glob_pattern = args[1] if len(args) > 1 else "*"
+        names = sorted(p.name for p in ctx.cwd.glob(glob_pattern) if p.is_file())
+        plan = build_plan(names, pattern)
+        if not plan.valid:
+            raise ValueError(f"brename: invalid plan: {'; '.join(plan.conflicts)}")
+        applied = apply_plan(plan, ctx.cwd)
+        ctx.notify(f"renamed {len(applied)} file(s)")
+        return applied
     if name == "help":
         ctx.notify(command_help_text())
         return None
