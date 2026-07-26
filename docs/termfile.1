@@ -1,0 +1,87 @@
+.TH TERMFILE 1 "August 2026" "termfile 0.1" "User Commands"
+.SH NAME
+termfile \- terminal file manager for servers
+.SH SYNOPSIS
+.B termfile
+[\fIoptions\fR] [\fIdirectory\fR]
+.SH DESCRIPTION
+.B termfile
+is a zero-dependency, curses-based file manager for headless servers.
+It provides an interactive TUI, a scriptable \fB--exec\fR mode, and
+one-shot flags for shell pipelines.
+.SH OPTIONS
+.TP
+.B \fIdirectory\fR
+Directory to open on startup (default: current directory).
+.TP
+.B \-c, \-\-config \fIFILE\fR
+Use an explicit configuration file.
+.TP
+.B \-s, \-\-no-color
+Disable color output.
+.TP
+.B \-e, \-\-exec \fISCRIPT\fR
+Run commands non-interactively, e.g. ":mkdir x; :ls".
+.TP
+.B \-f, \-\-file \fIFILE\fR
+Read commands from a script file (with \-\-exec).
+.TP
+.B \-\-dump-config
+Print the effective settings and exit.
+.TP
+.B \-r, \-\-resume
+Restore the previous session (tabs and directory).
+.TP
+.B \-l, \-\-list
+Print a directory listing and exit.
+.TP
+.B \-\-json
+Emit JSON output (with \-\-list).
+.TP
+.B \-a, \-\-all
+Include hidden entries (with \-\-list).
+.TP
+.B \-\-du \fIPATH\fR
+Print disk usage for a path and exit.
+.TP
+.B \-\-checksum \fIPATH\fR
+Print the sha256 checksum of a file and exit.
+.TP
+.B \-\-grep \fIPATTERN\fR
+Search file contents and print matches.
+.TP
+.B \-\-watch \fIN\fR
+Poll the directory for changes for N cycles.
+.TP
+.B \-\-completions \fISHELL\fR
+Print a completion script for bash, zsh or fish.
+.TP
+.B \-\-version
+Print version and exit.
+.SH CONFIGURATION
+Settings live in
+.I ~/.config/termfile/termfile.conf
+with a
+.B [general]
+section. Environment variables prefixed with
+.B TERMFILE_
+override file values.
+.SH EXAMPLES
+.TP
+termfile /var/log
+Open the TUI in /var/log.
+.TP
+termfile --exec ":mkdir backup; :gzip app.log; :mv app.log.gz backup/"
+Backup a log without touching the shell.
+.TP
+termfile --list --json /srv/app
+Machine-readable directory listing.
+.SH FILES
+.I ~/.config/termfile/termfile.conf
+- configuration file.
+.SH AUTHOR
+Daffa Roffi
+.SH SEE ALSO
+.BR bash (1),
+.BR tar (1),
+.BR gzip (1)
