@@ -1,0 +1,62 @@
+# Example termfile configuration.
+# Install as ~/.config/termfile/termfile.conf
+# Environment variables (TERMFILE_*) override these values.
+
+[general]
+# Show dotfiles in listings
+show_hidden = false
+
+# Sort mode: name, size, mtime, ext, type
+sort_mode = name
+
+# Enable color output
+color = true
+
+# Ask before deleting
+confirm_delete = true
+
+# Move files to the freedesktop trash instead of deleting outright
+use_trash = true
+
+# Show a preview pane
+preview_enabled = true
+preview_panel = false
+
+# Do not preview files larger than this many bytes
+preview_max_bytes = 65536
+
+# Column visibility
+show_size = true
+show_mtime = true
+detail_columns = false
+
+# Status line template
+statusline_format = {cwd} | {count} item | {buffer}
+
+# Timestamp format
+timestamp_format = %Y-%m-%d %H:%M
+
+# Custom key bindings (single chars)
+key_quit = q
+key_up = k
+key_down = j
+key_enter = l
+key_parent = h
+key_copy = y
+key_cut = x
+key_paste = p
+key_delete = d
+key_rename = r
+key_mkdir = m
+key_hidden = .
+key_search = /
+key_command = :
+key_help = ?
+key_select = (space)
+key_sort = S
+
+# User-defined command aliases, expanded before parsing.
+[aliases]
+d = ls
+q = rm
+t = tree
