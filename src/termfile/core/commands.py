@@ -58,6 +58,8 @@ COMMANDS: dict[str, tuple[int, int | None, str]] = {
     "perms": (1, 1, "show permission summary (perms path)"),
     "manifest": (0, 1, "write a sha256 manifest (manifest [path])"),
     "verify": (0, 1, "verify files against a manifest (verify [path])"),
+    "backup": (2, 2, "create a tar backup (backup src backup_dir)"),
+    "prune": (2, 2, "prune old backups (prune backup_dir keep)"),
     "gzip": (1, 1, "compress a file (gzip path)"),
     "gunzip": (1, 1, "decompress a gzip file (gunzip path.gz)"),
     "df": (0, 1, "show disk usage (df [path])"),
@@ -502,6 +504,21 @@ def execute(command: Command, ctx: CommandContext):
             ctx.notify(f"FAIL {path}")
         ctx.notify(result.summary())
         return result
+    if name == "backup":
+        from ..utils.backup import create_backup
+
+        src = ctx.resolve(args[0])
+        backup_dir = ctx.resolve(args[1])
+        result = create_backup(src, backup_dir)
+        ctx.notify(result.summary())
+        return result
+    if name == "prune":
+        from ..utils.backup import prune_backups
+
+        backup_dir = ctx.resolve(args[0])
+        removed = prune_backups(backup_dir, keep=int(args[1]))
+        ctx.notify(f"pruned {len(removed)} old backup(s)")
+        return removed
     if name == "gzip":
         from ..utils.compress import gzip_file
 

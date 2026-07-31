@@ -316,6 +316,18 @@ def test_execute_perms_command(tmp_path):
     assert text[0] == "-"
 
 
+def test_execute_backup_and_prune_commands(tmp_path):
+    src = tmp_path / "data"
+    src.mkdir()
+    (src / "f.txt").write_text("payload")
+    ctx, _ = _make_ctx(tmp_path, use_trash=lambda p: False)
+    result = execute(parse_command(":backup data backups"), ctx)
+    assert result.archive.exists()
+    ctx2, _ = _make_ctx(tmp_path, use_trash=lambda p: False)
+    removed = execute(parse_command(":prune backups 0"), ctx2)
+    assert len(removed) == 1
+
+
 def test_execute_brename_command(tmp_path):
     (tmp_path / "a.txt").write_text("x")
     (tmp_path / "b.txt").write_text("y")
