@@ -141,6 +141,9 @@ def main(argv: list[str] | None = None) -> int:
         print(completion_script(args.completions))
         return 0
 
+    if args.list or args.du or args.checksum or args.grep:
+        return _run_oneshot(args, start_dir)
+
     if args.exec is not None:
         return _run_scripted(args.exec, args.file, start_dir)
 
