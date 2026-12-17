@@ -31,6 +31,16 @@ d = ls
 q = rm
 ```
 
+## How do I resume a session?
+
+`termfile -r` restores the previous session (tabs and directory). The session
+state is written on exit, so a reconnect over SSH lands where you left off.
+
+## Where does the trash live?
+
+With `use_trash = true` (the default) deleted files go to the freedesktop
+trash instead of being unlinked. `:trash --restore <name>` puts them back.
+
 ## What does `--watch` do?
 
 It polls the given directory and prints `created:/modified:/removed:`
