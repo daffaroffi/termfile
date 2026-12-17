@@ -21,7 +21,8 @@ Use an explicit configuration file.
 Disable color output.
 .TP
 .B \-e, \-\-exec \fISCRIPT\fR
-Run commands non-interactively, e.g. ":mkdir x; :ls".
+Run commands non-interactively, e.g. ":mkdir x; :ls". Commands are
+separated by ";". A failing command stops the script with exit code 2.
 .TP
 .B \-f, \-\-file \fIFILE\fR
 Read commands from a script file (with \-\-exec).
