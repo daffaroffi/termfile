@@ -70,6 +70,18 @@ Every command is available in the TUI via `:` and in `--exec` scripts.
 | `replace needle new [glob] [--regex]` | Bulk find-and-replace |
 | `sort [mode]` | Set list sort mode |
 
+## Scripting
+
+`--exec` runs a semicolon-separated command string without a TUI:
+
+```sh
+termfile --exec ":mkdir backup; :cp app.py backup/"
+```
+
+- `-f script.tf` reads commands from a file instead (one command per line).
+- A failing command stops the script and the process exits with code 2.
+- Exit codes: 0 success, 2 failure, 130 interrupt — safe inside cron jobs.
+
 ## Aliases
 
 Aliases are defined in the config file:
