@@ -64,7 +64,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--json",
         action="store_true",
-        help="emit JSON output (with --list)",
+        help="emit JSON output (with --list or --checksum)",
     )
     parser.add_argument(
         "-a", "--all",
@@ -172,7 +172,7 @@ def _run_oneshot(args, cwd: str) -> int:
 
     try:
         if args.checksum:
-            print(checksum_output(args.checksum))
+            print(checksum_output(args.checksum, as_json=args.json))
             return 0
         if args.du:
             print(du_output(args.du))

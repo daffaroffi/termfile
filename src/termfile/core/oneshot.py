@@ -54,9 +54,11 @@ def du_output(path: str, human: bool = True) -> str:
     return f"{total}\t{path}"
 
 
-def checksum_output(path: str, algo: str = "sha256") -> str:
-    """Return ``<hex>  <path>`` like sha256sum."""
+def checksum_output(path: str, algo: str = "sha256", as_json: bool = False) -> str:
+    """Return ``<hex>  <path>`` like sha256sum, or JSON when asked."""
     digest = checksum_file(path, algo)
+    if as_json:
+        return json.dumps({"path": path, "algorithm": algo, "digest": digest}, indent=2)
     return f"{digest}  {path}"
 
 
