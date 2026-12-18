@@ -1,3 +1,0 @@
-    path = Path(path)
-    if not path.exists():
-        raise SourceNotFound(f"no such file: {path}")

@@ -1,3 +1,0 @@
-## Automation notes
-
-- Script mode stops on the first failing command (exit 2).

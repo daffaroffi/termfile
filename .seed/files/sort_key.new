@@ -1,3 +1,0 @@
-    if mode == SORT_TYPE:
-        kind_rank = _KIND_ORDER.get(entry.kind, len(_KIND_ORDER))
-        return (kind_rank, entry.name.lower())

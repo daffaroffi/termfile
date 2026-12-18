@@ -1,3 +1,0 @@
-        if args.checksum:
-            print(checksum_output(args.checksum))
-            return 0
