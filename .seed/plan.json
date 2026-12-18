@@ -36,9 +36,10 @@
     },
     {
       "date": "2026-12-17T10:30:00Z",
-      "message": "ci: test on Python 3.13 as well",
+      "message": "ci: test on Python 3.10-3.13 and install before the CLI smoke test",
       "ops": [
-        { "op": "replace", "path": ".github/workflows/ci.yml", "src": ".seed/files/ci.old", "dst": ".seed/files/ci.new" }
+        { "op": "replace", "path": ".github/workflows/ci.yml", "src": ".seed/files/ci.old", "dst": ".seed/files/ci.new" },
+        { "op": "replace", "path": ".github/workflows/ci.yml", "src": ".seed/files/ci_lint.old", "dst": ".seed/files/ci_lint.new" }
       ]
     },
     {
