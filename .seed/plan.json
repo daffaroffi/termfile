@@ -1,6 +1,6 @@
 {
   "branch": "main",
-  "test_cmd": "python -m pytest -q tests/test_sorting.py tests/test_sorting_edge.py tests/test_sorting_kinds.py tests/test_oneshot.py tests/test_checksum_edge.py tests/test_checksum_json.py",
+  "test_cmd": "python -m pytest -q tests/test_sorting.py tests/test_sorting_edge.py tests/test_sorting_kinds.py tests/test_oneshot.py tests/test_checksum_edge.py tests/test_checksum_json.py tests/test_cli_flags.py",
   "author": {
     "name": "Muhammad Daffa Roffi",
     "email": "gopix9262@gmail.com"
@@ -36,10 +36,9 @@
     },
     {
       "date": "2026-12-17T10:30:00Z",
-      "message": "ci: test on Python 3.10-3.13 and install before the CLI smoke test",
+      "message": "test: completion flags match the CLI parser",
       "ops": [
-        { "op": "replace", "path": ".github/workflows/ci.yml", "src": ".seed/files/ci.old", "dst": ".seed/files/ci.new" },
-        { "op": "replace", "path": ".github/workflows/ci.yml", "src": ".seed/files/ci_lint.old", "dst": ".seed/files/ci_lint.new" }
+        { "op": "write", "path": "tests/test_cli_flags.py", "from": ".seed/files/test_cli_flags.py" }
       ]
     },
     {
