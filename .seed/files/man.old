@@ -1,0 +1,3 @@
+.TP
+.B \-e, \-\-exec \fISCRIPT\fR
+Run commands non-interactively, e.g. ":mkdir x; :ls".

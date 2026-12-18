@@ -1,0 +1,4 @@
+.TP
+.B \-e, \-\-exec \fISCRIPT\fR
+Run commands non-interactively, e.g. ":mkdir x; :ls". Commands are
+separated by ";". A failing command stops the script with exit code 2.

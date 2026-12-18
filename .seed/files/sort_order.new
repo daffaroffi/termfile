@@ -1,0 +1,12 @@
+SORT_MODES = (SORT_NAME, SORT_SIZE, SORT_MTIME, SORT_EXT, SORT_TYPE)
+
+#: Order used by SORT_TYPE — the documented "least to most file-like" kinds.
+_KIND_ORDER = {
+    KIND_DIR: 0,
+    KIND_FILE: 1,
+    KIND_LINK: 2,
+    KIND_BLOCK: 3,
+    KIND_CHAR: 4,
+    KIND_FIFO: 5,
+    KIND_SOCKET: 6,
+}

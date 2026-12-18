@@ -1,0 +1,4 @@
+def checksum_output(path: str, algo: str = "sha256") -> str:
+    """Return ``<hex>  <path>`` like sha256sum."""
+    digest = checksum_file(path, algo)
+    return f"{digest}  {path}"

@@ -1,0 +1,87 @@
+{
+  "branch": "main",
+  "test_cmd": "python -m pytest -q tests/test_sorting.py tests/test_sorting_edge.py tests/test_sorting_kinds.py tests/test_oneshot.py tests/test_checksum_edge.py tests/test_checksum_json.py",
+  "author": {
+    "name": "Muhammad Daffa Roffi",
+    "email": "gopix9262@gmail.com"
+  },
+  "commits": [
+    {
+      "date": "2026-12-17T03:20:00Z",
+      "message": "docs: scripting section in the command reference",
+      "ops": [
+        { "op": "replace", "path": "docs/commands.md", "src": ".seed/files/commands.old", "dst": ".seed/files/commands.new" }
+      ]
+    },
+    {
+      "date": "2026-12-17T05:10:00Z",
+      "message": "docs: faq on resuming sessions and where the trash lives",
+      "ops": [
+        { "op": "replace", "path": "docs/faq.md", "src": ".seed/files/faq.old", "dst": ".seed/files/faq.new" }
+      ]
+    },
+    {
+      "date": "2026-12-17T06:50:00Z",
+      "message": "docs(man): document --exec separators and its exit code",
+      "ops": [
+        { "op": "replace", "path": "docs/termfile.1", "src": ".seed/files/man.old", "dst": ".seed/files/man.new" }
+      ]
+    },
+    {
+      "date": "2026-12-17T08:40:00Z",
+      "message": "test: cover zero-byte files, equal sizes and empty listings",
+      "ops": [
+        { "op": "write", "path": "tests/test_sorting_edge.py", "from": ".seed/files/test_sorting_edge.py" }
+      ]
+    },
+    {
+      "date": "2026-12-17T10:30:00Z",
+      "message": "ci: test on Python 3.13 as well",
+      "ops": [
+        { "op": "replace", "path": ".github/workflows/ci.yml", "src": ".seed/files/ci.old", "dst": ".seed/files/ci.new" }
+      ]
+    },
+    {
+      "date": "2026-12-18T03:15:00Z",
+      "message": "feat: group entries by kind in type sort",
+      "ops": [
+        { "op": "replace", "path": "src/termfile/core/sorting.py", "src": ".seed/files/sort_import.old", "dst": ".seed/files/sort_import.new" },
+        { "op": "replace", "path": "src/termfile/core/sorting.py", "src": ".seed/files/sort_order.old", "dst": ".seed/files/sort_order.new" },
+        { "op": "replace", "path": "src/termfile/core/sorting.py", "src": ".seed/files/sort_key.old", "dst": ".seed/files/sort_key.new" },
+        { "op": "write", "path": "tests/test_sorting_kinds.py", "from": ".seed/files/test_sorting_kinds.py" }
+      ]
+    },
+    {
+      "date": "2026-12-18T05:00:00Z",
+      "message": "fix: clear error when checksumming a directory",
+      "ops": [
+        { "op": "replace", "path": "src/termfile/utils/checksum.py", "src": ".seed/files/checksum.old", "dst": ".seed/files/checksum.new" },
+        { "op": "write", "path": "tests/test_checksum_edge.py", "from": ".seed/files/test_checksum_edge.py" }
+      ]
+    },
+    {
+      "date": "2026-12-18T06:45:00Z",
+      "message": "feat: --json output for --checksum",
+      "ops": [
+        { "op": "replace", "path": "src/termfile/core/oneshot.py", "src": ".seed/files/oneshot.old", "dst": ".seed/files/oneshot.new" },
+        { "op": "replace", "path": "src/termfile/cli.py", "src": ".seed/files/cli_checksum.old", "dst": ".seed/files/cli_checksum.new" },
+        { "op": "replace", "path": "src/termfile/cli.py", "src": ".seed/files/cli_help.old", "dst": ".seed/files/cli_help.new" },
+        { "op": "write", "path": "tests/test_checksum_json.py", "from": ".seed/files/test_checksum_json.py" }
+      ]
+    },
+    {
+      "date": "2026-12-18T08:30:00Z",
+      "message": "docs: cron jobs with --exec in the server guide",
+      "ops": [
+        { "op": "replace", "path": "docs/server-guide.md", "src": ".seed/files/serverguide.old", "dst": ".seed/files/serverguide.new" }
+      ]
+    },
+    {
+      "date": "2026-12-18T10:15:00Z",
+      "message": "docs(changelog): note checksum json, kind sort and the fixes",
+      "ops": [
+        { "op": "replace", "path": "CHANGELOG.md", "src": ".seed/files/changelog.old", "dst": ".seed/files/changelog.new" }
+      ]
+    }
+  ]
+}

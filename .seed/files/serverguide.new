@@ -1,0 +1,17 @@
+## Cron jobs
+
+```cron
+# Nightly: rotate a growing log, then prune old logs (dry run first!)
+0 2 * * * termfile --exec ":rotate /var/log/app.log 1000000; :cleanup 30 /var/log --delete" >> /var/log/termfile.log 2>&1
+
+# Weekly: verify the backup manifest, mail on failure
+0 3 * * 0 termfile --exec ":verify /srv/app" || mail -s "verify failed" ops@example.com
+```
+
+`--exec` runs without a TTY: every command prints plain status lines on
+stdout and the exit code tells cron how it went, so `MAILTO` or a monitoring
+hook only fires on failure.
+
+## Automation notes
+
+- Script mode stops on the first failing command (exit 2).

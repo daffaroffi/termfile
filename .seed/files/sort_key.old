@@ -1,0 +1,3 @@
+    if mode == SORT_TYPE:
+        kind_rank = 0 if entry.kind == KIND_DIR else 1
+        return (kind_rank, entry.name.lower())

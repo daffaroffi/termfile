@@ -1,0 +1,3 @@
+        if args.checksum:
+            print(checksum_output(args.checksum, as_json=args.json))
+            return 0
