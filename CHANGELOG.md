@@ -22,10 +22,12 @@ All notable changes to termfile are tracked here.
 
 ### Changed
 
-- None yet.
+- `--checksum` accepts `--json` and emits `{"path", "algorithm", "digest"}`.
+- Type sort groups entries by kind: dir, file, link, block, char, fifo, socket.
 
 ### Fixed
 
+- Checksumming a directory now fails with a clear "is a directory" error.
 - Symbolic mode field packing in chmod.
 - Windows path handling in command parsing and tests.
 - Tar extraction uses the data filter (CVE-safe default).
