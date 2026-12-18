@@ -35,6 +35,8 @@ def checksum_file(
     path = Path(path)
     if not path.exists():
         raise SourceNotFound(f"no such file: {path}")
+    if path.is_dir():
+        raise SourceNotFound(f"is a directory: {path}")
 
     digest = _ALGORITHMS[algorithm]()
     total = path.stat().st_size
